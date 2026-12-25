@@ -1,0 +1,2705 @@
+/* Parikshawala — Unified Web App Controller (Screens 1–7, zero external dependencies) */
+(function () {
+  "use strict";
+
+  const D = window.PW_DATA;
+  const FB = window.PW_FIREBASE || null;
+  const CFG = window.PW_CONFIG || {};
+  const STORE_KEY = "pw_unified_v1";
+
+  const SVG = {
+    cap: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 3L2 8l10 5 10-5-10-5zm-6 7.4V15c0 2.2 2.7 4 6 4s6-1.8 6-4v-4.6l-6 3-6-3zm14-1V16h1.5V8.6L20 9.4z"/></svg>',
+    back: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    search: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    folder: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    file: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+    book: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    home: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+    users: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    star: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+    user: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    ban: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>',
+    cloudOff: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+  };
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  }
+
+  function defaultState() {
+    return {
+      screen: "login",
+      prevScreen: "home",
+      loginState: "signin",
+      isAuthed: false,
+      user: {
+        name: "Anup Singh",
+        email: "student@parikshawala.in",
+        deviceId: FB ? FB.getNativeDeviceId("PW-8F4A-29C1-7D0E") : "PW-8F4A-29C1-7D0E",
+        uid: "demo_uid"
+      },
+      lang: "en",
+      theme: "light",
+      fontScaleIdx: 1, // 0:0.9, 1:1.0, 2:1.12, 3:1.25
+      packVersion: "1.0.2",
+      updateAvailable: true,
+      updateDismissed: false,
+      hasData: true,
+      wideFrame: false,
+      folderPath: [], // [] root, [folderId], [folderId, fileId]
+      homeSearch: "",
+      homeFilter: "all",
+      homeLayout: "grid",
+      sources: JSON.parse(JSON.stringify(D.DEFAULT_SOURCES)),
+      questions: JSON.parse(JSON.stringify(D.SEED_QUESTIONS)),
+      importedCount: 0,
+      bookmarks: D.DEFAULT_BOOKMARKS.slice(),
+      bmSubject: "All",
+      bmSearch: "",
+      bmRevealed: {},
+      history: JSON.parse(JSON.stringify(D.DEFAULT_HISTORY)),
+      reports: [
+        { id: "r1", qId: "pol_fr_3", qPreview: "Which writ is issued by a higher court...", type: "Typo", note: "Option E shows #VALUE! from sheet", status: "Queued offline", date: "Today • 09:20 AM" }
+      ],
+      activeQuiz: null,
+      lastResult: null,
+      reviewFilter: "all",
+      showReviewNotes: true,
+      quizShowMatrix: false,
+      quizShowNote: false,
+      battle: {
+        stage: "setup", // setup | lobby | play | podium
+        mode: "chapter", // subject | chapter | random
+        transport: "live", // live | code
+        scope: "Fundamental Rights",
+        count: 4,
+        timerSec: 30,
+        maxPlayers: 5,
+        roomCode: "PW4829",
+        seed: "PW4829",
+        joinInput: "",
+        hostName: "Anup (You)",
+        players: [
+          { id: "me", name: "Anup (You)", lang: "EN", score: 0, correct: 0, timeSec: 0, answered: 0, isMe: true },
+          { id: "p2", name: "Riya Verma", lang: "HI", score: 0, correct: 0, timeSec: 0, answered: 0, isMe: false }
+        ],
+        qIds: [],
+        idx: 0,
+        picks: {},
+        timeLeft: 30,
+        challengeCode: "",
+        myResultCode: "",
+        importedResultMsg: ""
+      }
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      const base = defaultState();
+      return Object.assign(base, parsed, {
+        user: Object.assign(base.user, parsed.user || {}),
+        battle: Object.assign(base.battle, parsed.battle || {})
+      });
+    } catch (_) {
+      return defaultState();
+    }
+  }
+
+  let S = loadState();
+  let quizTimer = null;
+  let battleTimer = null;
+  let toastTimer = null;
+
+  const FONT_SCALES = [0.9, 1.0, 1.12, 1.25];
+
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(S));
+    } catch (_) {}
+  }
+
+  function t(k) {
+    return (D.I18N[S.lang] && D.I18N[S.lang][k]) || D.I18N.en[k] || k;
+  }
+
+  function txt(val) {
+    if (val && typeof val === "object") return val[S.lang] || val.en || val.hi || "";
+    return String(val == null ? "" : val);
+  }
+
+  function getQ(id) {
+    return S.questions.find((q) => q.id === id) || null;
+  }
+
+  function qView(q) {
+    const langObj = q[S.lang] || q.en || q.hi;
+    const rawOpts = langObj.o || {};
+    const options = [];
+    ["A", "B", "C", "D", "E"].forEach((k) => {
+      const v = D.cleanCell(rawOpts[k]);
+      if (v) options.push({ key: k, text: v });
+    });
+    return {
+      id: q.id,
+      subject: q.subject,
+      chapter: q.chapter,
+      exam: q.exam,
+      q: langObj.q,
+      options,
+      ans: q.ans,
+      e: D.cleanCell(langObj.e)
+    };
+  }
+
+  function toast(msg) {
+    const root = document.getElementById("toastRoot");
+    if (!root) return;
+    clearTimeout(toastTimer);
+    root.innerHTML = `<div class="toast">${esc(msg)}</div>`;
+    toastTimer = setTimeout(() => { root.innerHTML = ""; }, 2300);
+  }
+
+  function copyText(text, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast(msg || "Copied!")).catch(() => toast(msg || "Ready: " + text));
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+      toast(msg || "Copied!");
+    }
+  }
+
+  function stopTimers() {
+    if (quizTimer) { clearInterval(quizTimer); quizTimer = null; }
+    if (battleTimer) { clearInterval(battleTimer); battleTimer = null; }
+  }
+
+  function applyThemeAndFont() {
+    document.documentElement.setAttribute("data-theme", S.theme);
+    document.documentElement.style.setProperty("--font-scale", String(FONT_SCALES[S.fontScaleIdx] || 1));
+    const frame = document.getElementById("appFrame");
+    if (frame) frame.classList.toggle("wide", !!S.wideFrame);
+    const ft = document.getElementById("frameToggleBtn");
+    if (ft) ft.textContent = S.wideFrame ? "Desktop (900px)" : "Mobile (412px)";
+  }
+
+  function go(screen, opts) {
+    stopTimers();
+    const o = opts || {};
+    if (S.screen !== screen && screen !== "login") {
+      S.prevScreen = S.screen;
+    }
+    S.screen = screen;
+    if (screen === "empty") {
+      S.hasData = false;
+    } else if (o.restoreData) {
+      S.hasData = true;
+    }
+    if (screen === "home" && !S.hasData && !o.allowHome) {
+      // Keep showing empty state inside home smoothly
+    }
+    if (screen === "quiz" && !S.activeQuiz) {
+      startQuizByChapter("pol_fr", "Fundamental Rights", "Polity", "practice", true);
+      return;
+    }
+    if (screen === "results" && !S.lastResult) {
+      const h = S.history[0];
+      if (h) {
+        S.lastResult = {
+          title: h.title, subject: h.subject, mode: h.mode || "practice",
+          score: h.score, total: h.total, pct: h.pct, timeSec: h.timeSec,
+          qIds: h.qIds || ["pol_fr_1","pol_fr_2","pol_fr_3","pol_fr_4","pol_fr_5"],
+          answers: h.answers || {}
+        };
+      }
+    }
+    save();
+    render();
+    const main = document.getElementById("appMain");
+    if (main) main.scrollTop = 0;
+  }
+
+  function startQuiz(title, subject, qIds, mode, meta) {
+    const valid = qIds.filter((id) => getQ(id));
+    if (!valid.length) {
+      toast(S.lang === "hi" ? "इस सेट में अभी कोई प्रश्न नहीं है।" : "No questions found in this set yet.");
+      return;
+    }
+    S.activeQuiz = {
+      title,
+      subject: subject || "General",
+      mode: mode || "practice",
+      qIds: valid,
+      idx: 0,
+      answers: {},
+      sec: 0,
+      chapterId: (meta && meta.chapterId) || null,
+      done: false
+    };
+    S.quizShowMatrix = false;
+    S.quizShowNote = false;
+    S.hasData = true;
+    go("quiz");
+  }
+
+  function startQuizByChapter(chapterId, title, subject, mode, silent) {
+    let ids = S.questions.filter((q) => q.chapterId === chapterId).map((q) => q.id);
+    if (!ids.length) {
+      ids = S.questions.slice(0, 5).map((q) => q.id);
+    }
+    if (!silent) toast(`${mode === "exam" ? t("examMode") : t("practiceMode")}: ${title}`);
+    startQuiz(title, subject, ids, mode || "practice", { chapterId });
+  }
+
+  function finishQuiz() {
+    const qz = S.activeQuiz;
+    if (!qz) return;
+    stopTimers();
+    let score = 0;
+    qz.qIds.forEach((id, i) => {
+      const q = getQ(id);
+      if (q && qz.answers[i] === q.ans) score++;
+    });
+    const total = qz.qIds.length;
+    const pct = total ? Math.round((score / total) * 100) : 0;
+    const result = {
+      id: "h_" + Date.now(),
+      title: qz.title,
+      subject: qz.subject,
+      date: "Just now",
+      score,
+      total,
+      pct,
+      timeSec: qz.sec || 12,
+      mode: qz.mode,
+      qIds: qz.qIds.slice(),
+      answers: Object.assign({}, qz.answers)
+    };
+    S.lastResult = result;
+    S.history.unshift(result);
+    if (S.history.length > 30) S.history = S.history.slice(0, 30);
+    S.activeQuiz = null;
+    S.reviewFilter = "all";
+    S.showReviewNotes = true;
+    go("results");
+    toast(S.lang === "hi" ? `स्कोर: ${score}/${total} (${pct}%)` : `Score saved: ${score}/${total} (${pct}%)`);
+  }
+
+  function ensureBattleQuestions() {
+    const b = S.battle;
+    let pool = [];
+    if (b.mode === "subject") {
+      pool = S.questions.filter((q) => q.subject === b.scope);
+    } else if (b.mode === "chapter") {
+      pool = S.questions.filter((q) => q.chapter === b.scope);
+    } else {
+      pool = S.questions.slice();
+    }
+    if (pool.length < b.count) {
+      const rest = S.questions.filter((q) => !pool.some((p) => p.id === q.id));
+      pool = pool.concat(rest);
+    }
+    const ordered = D.seededShuffle(pool, b.seed || b.roomCode || "PW");
+    return ordered.slice(0, Math.min(b.count, ordered.length)).map((q) => q.id);
+  }
+
+  /* Real Offline Challenge Code Encoder/Decoder (zero server!) */
+  function buildChallengeCode(hostScore, hostTotal, hostSec) {
+    const b = S.battle;
+    const scopeEnc = encodeURIComponent(b.scope || "Random");
+    const nameEnc = encodeURIComponent((b.hostName || S.user.name).replace(/\s*\(You\)$/i, ""));
+    return `PW1|${b.mode}|${scopeEnc}|${b.count}|${b.timerSec}|${b.seed}|${nameEnc}|${hostScore}/${hostTotal}:${hostSec}`;
+  }
+
+  function parseChallengeCode(raw) {
+    const s = String(raw || "").trim();
+    if (!s.startsWith("PW1|")) return null;
+    const parts = s.split("|");
+    if (parts.length < 8) return null;
+    const m = parts[7].match(/^(\d+)\/(\d+):(\d+)$/);
+    return {
+      mode: parts[1] || "random",
+      scope: decodeURIComponent(parts[2] || "Random"),
+      count: Math.max(1, Math.min(20, Number(parts[3]) || 4)),
+      timerSec: Math.max(0, Number(parts[4]) || 30),
+      seed: parts[5] || "PW1",
+      hostName: decodeURIComponent(parts[6] || "Host"),
+      hostScore: m ? Number(m[1]) : 0,
+      hostTotal: m ? Number(m[2]) : Number(parts[3]) || 4,
+      hostSec: m ? Number(m[3]) : 60
+    };
+  }
+
+  function buildResultCode(me) {
+    const nameEnc = encodeURIComponent((me.name || S.user.name).replace(/\s*\(You\)$/i, ""));
+    return `PWR1|${S.battle.seed}|${nameEnc}|${me.score}|${me.correct}|${S.battle.qIds.length}|${me.timeSec}`;
+  }
+
+  function parseResultCode(raw) {
+    const s = String(raw || "").trim();
+    if (!s.startsWith("PWR1|")) return null;
+    const parts = s.split("|");
+    if (parts.length < 7) return null;
+    return {
+      seed: parts[1],
+      name: decodeURIComponent(parts[2] || "Friend"),
+      score: Number(parts[3]) || 0,
+      correct: Number(parts[4]) || 0,
+      total: Number(parts[5]) || 4,
+      timeSec: Number(parts[6]) || 60
+    };
+  }
+
+  /* Header & Bottom Nav */
+  function renderChrome() {
+    const hdr = document.getElementById("appHeader");
+    const nav = document.getElementById("bottomNav");
+    const main = document.getElementById("appMain");
+    const pills = document.querySelectorAll(".r-pill");
+
+    pills.forEach((p) => {
+      const target = p.dataset.jump;
+      const active =
+        target === S.screen ||
+        (target === "empty" && S.screen === "home" && !S.hasData);
+      p.classList.toggle("active", active);
+    });
+
+    const isLogin = S.screen === "login";
+    const isQuiz = S.screen === "quiz";
+    const isSettings = S.screen === "settings";
+    const isBattlePlay = S.screen === "friends" && S.battle.stage === "play";
+    const showBack = isSettings || isQuiz || S.screen === "results" || S.screen === "updates" || (S.screen === "friends" && S.battle.stage !== "setup");
+    const showBottomNav = !isLogin && !isQuiz && !isSettings && !isBattlePlay;
+
+    let title = t("brand");
+    let sub = `v${S.packVersion}`;
+    if (isSettings) { title = S.lang === "hi" ? "स्रोत" : "Sources"; sub = `${S.sources.filter((x) => x.enabled).length} active`; }
+    else if (isQuiz && S.activeQuiz) { title = S.activeQuiz.title; sub = `${S.activeQuiz.mode === "exam" ? t("examMode") : t("practiceMode")} • Q${S.activeQuiz.idx + 1}/${S.activeQuiz.qIds.length}`; }
+    else if (S.screen === "results") { title = S.lang === "hi" ? "परिणाम" : "Results"; sub = S.lastResult ? S.lastResult.title : ""; }
+    else if (S.screen === "bookmarks") { title = S.lang === "hi" ? "बुकमार्क" : "Bookmarks"; sub = `${S.bookmarks.length} saved`; }
+    else if (S.screen === "history") { title = t("historyTitle"); sub = `${S.history.length} attempts`; }
+    else if (S.screen === "profile") { title = S.lang === "hi" ? "प्रोफ़ाइल" : "Profile"; sub = S.user.email; }
+    else if (S.screen === "updates") { title = "Updates & Notices"; sub = `Pack v${S.packVersion}`; }
+    else if (S.screen === "friends") { title = t("friendsTitle"); sub = S.battle.transport === "code" ? "Offline Challenge" : `Room ${S.battle.roomCode}`; }
+
+    hdr.innerHTML = `
+      <div class="header-left">
+        ${showBack
+          ? `<button type="button" class="icon-btn" id="hdrBackBtn" aria-label="Back">${SVG.back}</button>`
+          : `<button type="button" class="brand-btn" id="hdrBrandBtn">
+              <div class="brand-logo">${SVG.cap}</div>
+              <div class="brand-text">
+                <p class="brand-name">${esc(title)}</p>
+                <p class="brand-sub mono">${esc(sub)}</p>
+              </div>
+            </button>`}
+        ${showBack
+          ? `<div class="brand-text">
+              <p class="brand-name">${esc(title)}</p>
+              <p class="brand-sub">${esc(sub)}</p>
+            </div>`
+          : ""}
+      </div>
+      <div class="header-right">
+        <div class="seg-group" role="group" aria-label="Font size">
+          <button type="button" class="seg-btn" id="fontDecBtn">A-</button>
+          <button type="button" class="seg-btn" id="fontIncBtn">A+</button>
+        </div>
+        <div class="seg-group" role="group" aria-label="Language">
+          <button type="button" class="seg-btn ${S.lang === "en" ? "active" : ""}" id="langEnBtn">EN</button>
+          <button type="button" class="seg-btn ${S.lang === "hi" ? "active" : ""}" id="langHiBtn">HI</button>
+        </div>
+        <button type="button" class="icon-btn" id="themeBtn" aria-label="Toggle dark mode" title="Dark / Light Mode">
+          <span style="font-size:13px">${S.theme === "dark" ? "☀" : "☾"}</span>
+        </button>
+        ${!isLogin && !isQuiz ? `
+          <button type="button" class="icon-btn" id="hdrBellBtn" aria-label="Updates & Notices" title="Updates & Notices">
+            ${SVG.bell}
+            ${S.updateAvailable ? '<span class="badge-dot"></span>' : ""}
+          </button>
+          ${!isSettings ? `<button type="button" class="icon-btn" id="hdrSettingsBtn" aria-label="Settings & Sources" title="Settings & Sources">${SVG.settings}</button>` : ""}
+        ` : ""}
+      </div>
+    `;
+
+    hdr.querySelector("#fontDecBtn").onclick = () => { S.fontScaleIdx = Math.max(0, S.fontScaleIdx - 1); applyThemeAndFont(); save(); };
+    hdr.querySelector("#fontIncBtn").onclick = () => { S.fontScaleIdx = Math.min(FONT_SCALES.length - 1, S.fontScaleIdx + 1); applyThemeAndFont(); save(); };
+    hdr.querySelector("#langEnBtn").onclick = () => { S.lang = "en"; save(); render(); };
+    hdr.querySelector("#langHiBtn").onclick = () => { S.lang = "hi"; save(); render(); };
+    hdr.querySelector("#themeBtn").onclick = () => { S.theme = S.theme === "dark" ? "light" : "dark"; applyThemeAndFont(); save(); renderChrome(); };
+    const backBtn = hdr.querySelector("#hdrBackBtn");
+    if (backBtn) backBtn.onclick = () => {
+      if (isQuiz) return openLeaveQuizModal();
+      if (S.screen === "friends" && S.battle.stage !== "setup") {
+        stopTimers();
+        S.battle.stage = "setup";
+        save();
+        render();
+        return;
+      }
+      go(S.prevScreen && S.prevScreen !== S.screen && S.prevScreen !== "quiz" ? S.prevScreen : "home");
+    };
+    const brandBtn = hdr.querySelector("#hdrBrandBtn");
+    if (brandBtn) brandBtn.onclick = () => { if (!isLogin) { S.folderPath = []; go("home"); } };
+    const bellBtn = hdr.querySelector("#hdrBellBtn");
+    if (bellBtn) bellBtn.onclick = () => go("updates");
+    const setBtn = hdr.querySelector("#hdrSettingsBtn");
+    if (setBtn) setBtn.onclick = () => go("settings");
+
+    nav.classList.toggle("hidden", !showBottomNav);
+    main.classList.toggle("no-nav", !showBottomNav);
+
+    if (showBottomNav) {
+      const items = [
+        { id: "home", icon: SVG.home, label: t("home") },
+        { id: "friends", icon: SVG.users, label: t("friends") },
+        { id: "bookmarks", icon: SVG.star, label: t("saved") },
+        { id: "history", icon: SVG.clock, label: t("history") },
+        { id: "profile", icon: SVG.user, label: t("profile") }
+      ];
+      nav.innerHTML = items.map((it) => `
+        <button type="button" class="nav-item ${S.screen === it.id ? "active" : ""}" data-nav="${it.id}">
+          ${it.icon}
+          <span>${esc(it.label)}</span>
+        </button>
+      `).join("");
+      nav.querySelectorAll("[data-nav]").forEach((btn) => {
+        btn.onclick = () => {
+          if (btn.dataset.nav === "home") S.folderPath = [];
+          go(btn.dataset.nav);
+        };
+      });
+    }
+  }
+
+  /* ===================== SCREEN 1: LOGIN ===================== */
+  function renderLogin(el) {
+    const st = S.loginState;
+    const stateChips = [
+      ["signin", "Sign In"], ["verifying", "Verifying"], ["pending", "Pending"],
+      ["mismatch", "Wrong Device"], ["disabled", "Disabled"], ["forgot", "Forgot"]
+    ];
+    let body = "";
+
+    if (st === "signin") {
+      body = `
+        <div class="t-center col-sm">
+          <div class="icon-box-lg">${SVG.shield}</div>
+          <h1 class="t-h1 mt-1">${esc(t("loginTitle"))}</h1>
+          <p class="t-xs">${esc(t("loginSub"))}</p>
+        </div>
+        <div class="card-muted row-between">
+          <div class="min-w-0">
+            <p class="t-xs">${esc(t("deviceLabel"))}</p>
+            <p class="t-sm t-black mono truncate">${esc(S.user.deviceId)}</p>
+          </div>
+          <button type="button" class="btn btn-sm" id="copyDevBtn">Copy</button>
+        </div>
+        <form id="loginForm" class="col" novalidate>
+          <div class="field">
+            <label for="loginEmail">${esc(t("emailLabel"))}</label>
+            <input id="loginEmail" type="email" class="input" value="${esc(S.user.email)}" placeholder="student@example.com" />
+          </div>
+          <div class="field">
+            <div class="row-between">
+              <label for="loginPass">${esc(t("passLabel"))}</label>
+              <button type="button" class="t-xs t-pri t-bold" id="goForgotBtn">${esc(t("forgot"))}</button>
+            </div>
+            <div class="input-with-btn">
+              <input id="loginPass" type="password" class="input" value="demo1234" placeholder="Enter your password" />
+              <button type="button" class="input-inline-btn" id="togglePassBtn">Show</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg btn-full">${esc(t("verifyEnter"))}</button>
+        </form>
+        <div class="divider">OR</div>
+        <button type="button" class="btn btn-full" id="googleLoginBtn">
+          <span class="t-bold" style="color:#4285F4">G</span>
+          ${esc(t("googleBtn"))}
+        </button>
+        <p class="t-xs t-center">Preview mode: any email enters the app right away.</p>
+      `;
+    } else if (st === "verifying") {
+      body = `
+        <div class="t-center col gap-3" style="padding:20px 0">
+          <div class="spinner"></div>
+          <h1 class="t-h1">Verifying Access...</h1>
+          <p class="t-xs">Checking approved user record & Device ID <span class="mono t-bold">${esc(S.user.deviceId)}</span> in Firestore...</p>
+          <button type="button" class="btn btn-primary" id="skipVerifyBtn">Continue to App →</button>
+        </div>
+      `;
+    } else if (st === "pending") {
+      body = `
+        <div class="t-center col gap-2">
+          <div class="icon-box-lg icon-box-warn">${SVG.clock}</div>
+          <h1 class="t-h1">Approval Pending</h1>
+          <p class="t-xs">Your account is signed in, waiting for admin approval for this device.</p>
+          <div class="card-muted row-between">
+            <span class="t-xs mono t-bold">${esc(S.user.deviceId)}</span>
+            <button type="button" class="btn btn-sm" id="copyDevBtn">Copy ID</button>
+          </div>
+          <div class="row gap-2">
+            <button type="button" class="btn flex-1" id="shareDevBtn">Share ID</button>
+            <button type="button" class="btn btn-primary flex-1" id="recheckBtn">Simulate Approved</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="backSigninBtn">← Back to Sign In</button>
+        </div>
+      `;
+    } else if (st === "mismatch") {
+      body = `
+        <div class="t-center col gap-2">
+          <div class="icon-box-lg icon-box-err">${SVG.alert}</div>
+          <h1 class="t-h1">Device Not Authorized</h1>
+          <p class="t-xs">This account is linked to another phone. Request a device reset from your admin.</p>
+          <div class="banner banner-err t-left">
+            <p class="t-xs"><strong class="t-err">Registered:</strong> <span class="mono">PW-11C2-9A0B-4E12</span></p>
+            <p class="t-xs"><strong class="t-err">This Device:</strong> <span class="mono">${esc(S.user.deviceId)}</span></p>
+          </div>
+          <button type="button" class="btn btn-primary btn-full" id="contactAdminBtn">Contact Admin (WhatsApp)</button>
+          <button type="button" class="btn btn-sm" id="backSigninBtn">← Switch Account</button>
+        </div>
+      `;
+    } else if (st === "disabled") {
+      body = `
+        <div class="t-center col gap-2">
+          <div class="icon-box-lg icon-box-err">${SVG.ban}</div>
+          <h1 class="t-h1">Access Disabled</h1>
+          <p class="t-xs">Your subscription or account access has been paused by the administrator.</p>
+          <button type="button" class="btn btn-primary btn-full" id="contactAdminBtn">Contact Support</button>
+          <button type="button" class="btn btn-sm" id="backSigninBtn">← Back to Sign In</button>
+        </div>
+      `;
+    } else if (st === "forgot") {
+      body = `
+        <div class="t-center col gap-2">
+          <div class="icon-box-lg">${SVG.lock}</div>
+          <h1 class="t-h1">Reset Password</h1>
+          <p class="t-xs">Enter your registered email to receive a Firebase password reset link.</p>
+          <div class="field" style="text-align:left">
+            <label for="resetEmail">Email Address</label>
+            <input id="resetEmail" type="email" class="input" value="${esc(S.user.email)}" />
+          </div>
+          <button type="button" class="btn btn-primary btn-full" id="sendResetBtn">Send Reset Link</button>
+          <button type="button" class="btn btn-sm" id="backSigninBtn">← Back to Sign In</button>
+        </div>
+      `;
+    }
+
+    el.innerHTML = `
+      <div class="screen">
+        <div class="chips" style="flex-wrap:wrap;justify-content:center">
+          ${stateChips.map(([id, lbl]) => `<button type="button" class="chip ${st === id ? "active" : ""}" data-lstate="${id}">${lbl}</button>`).join("")}
+        </div>
+        <div class="card-lg col gap-3">${body}</div>
+        <p class="powered-note">Firebase Auth + Firestore Device Lock • Preview Build</p>
+      </div>
+    `;
+
+    el.querySelectorAll("[data-lstate]").forEach((b) => {
+      b.onclick = () => { S.loginState = b.dataset.lstate; render(); };
+    });
+    const cp = el.querySelector("#copyDevBtn");
+    if (cp) cp.onclick = () => copyText(S.user.deviceId, "Device ID copied!");
+    const gf = el.querySelector("#goForgotBtn");
+    if (gf) gf.onclick = () => { S.loginState = "forgot"; render(); };
+    const bs = el.querySelector("#backSigninBtn");
+    if (bs) bs.onclick = () => { S.loginState = "signin"; render(); };
+    const tp = el.querySelector("#togglePassBtn");
+    if (tp) tp.onclick = () => {
+      const inp = el.querySelector("#loginPass");
+      inp.type = inp.type === "password" ? "text" : "password";
+      tp.textContent = inp.type === "password" ? "Show" : "Hide";
+    };
+    const enterApp = async (isGoogle) => {
+      const em = el.querySelector("#loginEmail");
+      const pw = el.querySelector("#loginPass");
+      const email = (em && em.value.trim()) || S.user.email;
+      const password = (pw && pw.value) || "";
+      S.user.email = email;
+      if (FB) S.user.deviceId = FB.getNativeDeviceId(S.user.deviceId);
+      S.loginState = "verifying";
+      save();
+      render();
+
+      if (FB && FB.isConfigured()) {
+        try {
+          const authRes = isGoogle
+            ? await FB.signInWithGoogle()
+            : await FB.signInWithEmail(email, password);
+          const u = authRes.user || {};
+          S.user.uid = u.uid || "live_uid";
+          S.user.email = u.email || email;
+          if (u.displayName) S.user.name = u.displayName;
+          const check = await FB.verifyAuthorizedDevice(S.user, S.user.deviceId);
+          if (check.status === "approved") {
+            S.isAuthed = true;
+            S.loginState = "signin";
+            save();
+            go("home");
+            toast("Signed in with Firebase!");
+          } else {
+            S.isAuthed = false;
+            S.loginState = check.status; // pending | mismatch | disabled
+            save();
+            render();
+          }
+        } catch (err) {
+          S.isAuthed = false;
+          S.loginState = "signin";
+          render();
+          toast((err && err.message) || "Firebase sign-in failed.");
+        }
+        return;
+      }
+
+      S.isAuthed = true;
+      setTimeout(() => {
+        if (S.screen === "login" && S.loginState === "verifying") {
+          S.loginState = "signin";
+          go("home");
+        }
+      }, 650);
+    };
+    const lf = el.querySelector("#loginForm");
+    if (lf) lf.onsubmit = (e) => { e.preventDefault(); enterApp(false); };
+    const gb = el.querySelector("#googleLoginBtn");
+    if (gb) gb.onclick = () => enterApp(true);
+    const sv = el.querySelector("#skipVerifyBtn");
+    if (sv) sv.onclick = () => { S.loginState = "signin"; go("home"); };
+    const rc = el.querySelector("#recheckBtn");
+    if (rc) rc.onclick = () => { S.isAuthed = true; S.loginState = "signin"; toast("Device approved!"); go("home"); };
+    const sd = el.querySelector("#shareDevBtn");
+    if (sd) sd.onclick = () => copyText(`Hi Admin, please approve my Parikshawala Device ID: ${S.user.deviceId} (${S.user.email})`, "Approval message copied!");
+    const ca = el.querySelector("#contactAdminBtn");
+    if (ca) ca.onclick = () => copyText(`Reset request for ${S.user.email} • New Device ID: ${S.user.deviceId}`, "Admin message copied!");
+    const sr = el.querySelector("#sendResetBtn");
+    if (sr) sr.onclick = async () => {
+      const rem = el.querySelector("#resetEmail");
+      const targetEmail = (rem && rem.value.trim()) || S.user.email;
+      if (FB && FB.isConfigured()) {
+        try {
+          await FB.sendPasswordReset(targetEmail);
+          toast("Password reset email sent!");
+        } catch (err) {
+          toast((err && err.message) || "Could not send reset email.");
+          return;
+        }
+      } else {
+        toast("Reset link sent (demo mode)!");
+      }
+      S.loginState = "signin";
+      render();
+    };
+  }
+
+  /* ===================== SCREEN 2: SETTINGS & SOURCES ===================== */
+  function renderSettings(el) {
+    const activeCount = S.sources.filter((x) => x.enabled).length;
+    el.innerHTML = `
+      <div class="screen">
+        <div class="card row-between">
+          <div class="col-sm">
+            <h2 class="t-h2">Question Sources</h2>
+            <p class="t-xs">${activeCount} of ${S.sources.length} active • ${S.questions.length} MCQs loaded</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="addSourceBtn">${esc(t("addSource"))}</button>
+        </div>
+
+        <div class="col">
+          ${S.sources.map((src) => `
+            <div class="card col">
+              <div class="row-start">
+                <div class="min-w-0 flex-1">
+                  <div class="row-wrap">
+                    <span class="t-h3">${esc(src.name)}</span>
+                    <span class="badge ${src.type === "drive" ? "badge-pri" : (src.type === "csv" || src.type === "excel" || src.type === "tsv") ? "badge-ok" : "badge-warn"}">${esc(src.type.toUpperCase())}</span>
+                    <span class="badge ${src.status === "synced" ? "badge-ok" : "badge-warn"}">${src.status === "synced" ? "Synced" : "Pending"}</span>
+                  </div>
+                  <p class="t-xs mono truncate mt-1">${esc(src.url)}</p>
+                  <p class="t-xs mt-1">${esc(src.lastSync)} • ${esc(src.itemsLabel)} • Lang: ${esc(src.lang.toUpperCase())}</p>
+                </div>
+                <label class="switch" title="Enable source">
+                  <input type="checkbox" data-toggle-src="${esc(src.id)}" ${src.enabled ? "checked" : ""} />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+              <div class="row gap-2">
+                <button type="button" class="btn btn-sm flex-1" data-test-src="${esc(src.id)}">Test Link</button>
+                <button type="button" class="btn btn-sm flex-1" data-edit-src="${esc(src.id)}">Edit</button>
+                <button type="button" class="btn btn-sm btn-danger" data-del-src="${esc(src.id)}">Delete</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+
+        <!-- Real Local Excel & CSV Import -->
+        <div class="card col">
+          <div>
+            <div class="row-between">
+              <h2 class="t-h2">Import Excel / CSV File</h2>
+              <span class="badge badge-ok">Offline</span>
+            </div>
+            <p class="t-xs mt-1">Supports <strong>.xlsx</strong>, <strong>.xlsm</strong>, <strong>.csv</strong>, <strong>.tsv</strong>, and Excel XML/HTML <strong>.xls</strong> — multi-sheet &amp; Hindi Unicode supported. Cleans <span class="mono">#VALUE!</span> errors automatically.</p>
+          </div>
+          <div class="row-wrap">
+            <label class="btn btn-primary btn-sm" style="cursor:pointer">
+              Upload Excel / CSV
+              <input type="file" id="questionFileInput" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" class="hidden" />
+            </label>
+            <button type="button" class="btn btn-sm" id="loadRepoCsvBtn">Load Repo questions.csv</button>
+            ${S.questions.some((q) => q.folderId === "imported") ? `<button type="button" class="btn btn-danger btn-sm" id="clearImportedBtn">Clear Imported</button>` : ""}
+          </div>
+          <div class="card-muted t-xs">
+            <strong>Columns:</strong> <span class="mono">Subject, Chapter, Question, OptionA–E, Answer, Explanation, Exam</span><br />
+            <span>Optional Hindi columns: <span class="mono">Question_HI, OptionA_HI–E_HI, Explanation_HI</span>. If Subject/Chapter are omitted, sheet names are used.</span>
+          </div>
+        </div>
+
+        <div class="card col">
+          <h2 class="t-h2">Sync & Offline Storage</h2>
+          <div class="grid-2">
+            <div class="stat-box">
+              <div class="stat-val t-pri">${S.questions.length}</div>
+              <div class="stat-label">Cached MCQs</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val t-ok">v${esc(S.packVersion)}</div>
+              <div class="stat-label">UI Pack Version</div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <button type="button" class="btn btn-primary" id="syncAllBtn">↻ Sync All</button>
+            <button type="button" class="btn" id="testAllBtn">Test All Links</button>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" id="clearCacheBtn">Clear Cache (Preview No-Data State)</button>
+        </div>
+      </div>
+    `;
+
+    el.querySelector("#addSourceBtn").onclick = () => openSourceModal(null);
+    el.querySelectorAll("[data-toggle-src]").forEach((cb) => {
+      cb.onchange = () => {
+        const s = S.sources.find((x) => x.id === cb.dataset.toggleSrc);
+        if (s) { s.enabled = cb.checked; save(); renderChrome(); toast(`${s.name}: ${s.enabled ? "Enabled" : "Paused"}`); }
+      };
+    });
+    el.querySelectorAll("[data-test-src]").forEach((b) => {
+      b.onclick = () => {
+        const s = S.sources.find((x) => x.id === b.dataset.testSrc);
+        if (!s) return;
+        if (s.type === "drive" && s.url.includes("1KeAxFkej1x2BGQL9nyKLN9GFEdMks9V7")) {
+          toast("Folder restricted (login required). Set 'Anyone with link'.");
+        } else {
+          s.status = "synced"; s.lastSync = "Checked just now"; save(); render(); toast(`Link reachable: ${s.name}`);
+        }
+      };
+    });
+    el.querySelectorAll("[data-edit-src]").forEach((b) => {
+      b.onclick = () => openSourceModal(S.sources.find((x) => x.id === b.dataset.editSrc));
+    });
+    el.querySelectorAll("[data-del-src]").forEach((b) => {
+      b.onclick = () => {
+        S.sources = S.sources.filter((x) => x.id !== b.dataset.delSrc);
+        save(); render(); toast("Source removed");
+      };
+    });
+    el.querySelector("#syncAllBtn").onclick = () => {
+      S.hasData = true;
+      S.sources.forEach((s) => { if (s.enabled) { s.status = "synced"; s.lastSync = "Synced just now"; } });
+      save(); render(); toast(`Synced ${S.questions.length} MCQs offline!`);
+    };
+    el.querySelector("#testAllBtn").onclick = () => toast("Tested all enabled links!");
+    el.querySelector("#clearCacheBtn").onclick = () => {
+      S.hasData = false;
+      save();
+      go("home", { allowHome: true });
+      toast("Cache cleared — showing No Data state");
+    };
+    el.querySelector("#questionFileInput").onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        toast(`Reading ${file.name}...`);
+        const parsed = await D.parseQuestionFile(file);
+        openImportPreviewModal(parsed);
+      } catch (err) {
+        toast((err && err.message) || "Could not read file.");
+      }
+    };
+    const clearImp = el.querySelector("#clearImportedBtn");
+    if (clearImp) clearImp.onclick = () => {
+      S.questions = S.questions.filter((q) => q.folderId !== "imported");
+      S.importedCount = 0;
+      S.sources = S.sources.filter((s) => s.role !== "imported-file");
+      if (S.folderPath[0] === "imported") S.folderPath = [];
+      save(); render(); toast("Imported Excel/CSV questions cleared");
+    };
+    el.querySelector("#loadRepoCsvBtn").onclick = () => {
+      fetch("questions.csv")
+        .then((r) => { if (!r.ok) throw 0; return r.text(); })
+        .then((txtCsv) => {
+          const res = D.rowsToQuestions(txtCsv, "questions.csv");
+          openImportPreviewModal({
+            fileName: "questions.csv",
+            fileType: "csv",
+            sheets: [{ name: "questions", rowCount: res.items.length + res.skipped + 1, items: res.items, skipped: res.skipped }]
+          });
+        })
+        .catch(() => toast("Could not auto-fetch questions.csv (use Upload Excel / CSV)."));
+    };
+  }
+
+  function openImportPreviewModal(parsed) {
+    const sheets = (parsed && parsed.sheets) || [];
+    const totalValid = sheets.reduce((a, sh) => a + sh.items.length, 0);
+    if (!sheets.length || totalValid === 0) {
+      const totalSkip = sheets.reduce((a, sh) => a + sh.skipped, 0);
+      toast(`No valid MCQ rows found in ${parsed.fileName} (${totalSkip} skipped). Check Question/Options/Answer columns.`);
+      return;
+    }
+
+    const root = document.getElementById("modalRoot");
+    document.body.classList.add("modal-open");
+    const defaultSub = String(parsed.fileName || "").replace(/\.(xlsx|xlsm|xls|csv|tsv|xml)$/i, "");
+    const typeLabel = String(parsed.fileType || "file").toUpperCase();
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="impBg">
+        <div class="modal-card">
+          <div class="row-between">
+            <div class="min-w-0">
+              <div class="row-wrap">
+                <h2 class="t-h2">Preview Import</h2>
+                <span class="badge badge-pri">${esc(typeLabel)}</span>
+              </div>
+              <p class="t-xs truncate">${esc(parsed.fileName)} • ${sheets.length} sheet${sheets.length > 1 ? "s" : ""}</p>
+            </div>
+            <button type="button" class="icon-btn" id="impClose">✕</button>
+          </div>
+
+          <div class="col-sm">
+            <span class="t-xs t-bold">Select sheets to import:</span>
+            ${sheets.map((sh, i) => `
+              <label class="card-muted row-between" style="cursor:pointer">
+                <div class="row min-w-0">
+                  <input type="checkbox" class="imp-sheet-cb" data-sidx="${i}" ${sh.items.length ? "checked" : "disabled"} />
+                  <div class="min-w-0">
+                    <p class="t-sm t-bold truncate">${esc(sh.name)}</p>
+                    <p class="t-xs">${sh.items.length} valid MCQs${sh.skipped ? ` • ${sh.skipped} skipped` : ""}</p>
+                  </div>
+                </div>
+                <span class="badge ${sh.items.length ? "badge-ok" : ""}">${sh.items.length}</span>
+              </label>
+            `).join("")}
+          </div>
+
+          <div class="field">
+            <label for="impDefSub">Fallback Subject (if column missing)</label>
+            <input id="impDefSub" class="input" value="${esc(defaultSub)}" placeholder="e.g. Polity & GS" />
+          </div>
+
+          <label class="row t-xs" style="cursor:pointer">
+            <input type="checkbox" id="impReplaceCb" />
+            <span>Replace previously imported Excel/CSV questions</span>
+          </label>
+
+          <div class="row gap-2">
+            <button type="button" class="btn flex-1" id="impCancel">Cancel</button>
+            <button type="button" class="btn btn-primary flex-1" id="impConfirm">Import ${totalValid} MCQs</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const close = () => { root.innerHTML = ""; document.body.classList.remove("modal-open"); };
+    const updateBtn = () => {
+      let sum = 0;
+      root.querySelectorAll(".imp-sheet-cb:checked").forEach((cb) => {
+        sum += sheets[Number(cb.dataset.sidx)].items.length;
+      });
+      const btn = root.querySelector("#impConfirm");
+      btn.textContent = `Import ${sum} MCQs`;
+      btn.disabled = sum === 0;
+    };
+
+    root.querySelectorAll(".imp-sheet-cb").forEach((cb) => { cb.onchange = updateBtn; });
+    root.querySelector("#impClose").onclick = close;
+    root.querySelector("#impCancel").onclick = close;
+    root.querySelector("#impBg").onclick = (e) => { if (e.target.id === "impBg") close(); };
+
+    root.querySelector("#impConfirm").onclick = () => {
+      const replace = root.querySelector("#impReplaceCb").checked;
+      const fallbackSub = root.querySelector("#impDefSub").value.trim();
+      const chosen = [];
+      let skipped = 0;
+      root.querySelectorAll(".imp-sheet-cb:checked").forEach((cb) => {
+        const sh = sheets[Number(cb.dataset.sidx)];
+        skipped += sh.skipped;
+        sh.items.forEach((it) => {
+          const copy = JSON.parse(JSON.stringify(it));
+          if (fallbackSub && (copy.subject === "General" || copy.subject === defaultSub || copy.subject === "Imported")) {
+            copy.subject = fallbackSub;
+          }
+          chosen.push(copy);
+        });
+      });
+
+      if (replace) {
+        S.questions = S.questions.filter((q) => q.folderId !== "imported");
+      }
+
+      const existing = new Set(S.questions.map((q) => q.en.q.trim().toLowerCase()));
+      let added = 0;
+      chosen.forEach((it) => {
+        const key = it.en.q.trim().toLowerCase();
+        if (!existing.has(key)) {
+          existing.add(key);
+          S.questions.push(it);
+          added++;
+        }
+      });
+
+      // Record or update a source entry in Settings for visibility
+      const srcType = parsed.fileType.startsWith("xls") ? "excel" : parsed.fileType;
+      const existingSrc = S.sources.find((s) => s.url === parsed.fileName && s.role === "imported-file");
+      if (existingSrc) {
+        existingSrc.status = "synced";
+        existingSrc.lastSync = "Imported just now";
+        existingSrc.itemsLabel = `${chosen.length} MCQs`;
+      } else if (added > 0) {
+        S.sources.push({
+          id: "imp_src_" + Date.now(),
+          name: parsed.fileName,
+          type: srcType,
+          url: parsed.fileName,
+          hasKey: false,
+          lang: "both",
+          role: "imported-file",
+          enabled: true,
+          status: "synced",
+          lastSync: "Imported just now",
+          itemsLabel: `${added} MCQs`
+        });
+      }
+
+      S.importedCount = S.questions.filter((q) => q.folderId === "imported").length;
+      S.hasData = true;
+      save();
+      close();
+      S.folderPath = ["imported"];
+      go("home");
+      toast(`Imported ${added} new MCQs${skipped ? ` (${skipped} skipped)` : ""}${added === 0 && chosen.length ? " — duplicates skipped" : ""}`);
+    };
+  }
+
+  function importCsvText(csvText, label) {
+    const res = D.rowsToQuestions(csvText, label);
+    openImportPreviewModal({
+      fileName: label || "questions.csv",
+      fileType: "csv",
+      sheets: [{ name: label || "CSV", rowCount: res.items.length + res.skipped + 1, items: res.items, skipped: res.skipped }]
+    });
+  }
+
+  function openSourceModal(existing) {
+    const root = document.getElementById("modalRoot");
+    const isEdit = !!existing;
+    document.body.classList.add("modal-open");
+    root.innerHTML = `
+      <div class="modal-backdrop" id="srcModalBg">
+        <div class="modal-card">
+          <div class="row-between">
+            <h2 class="t-h2">${isEdit ? "Edit Source" : "Add Question Source"}</h2>
+            <button type="button" class="icon-btn" id="closeSrcModal">✕</button>
+          </div>
+          <div class="field">
+            <label for="srcName">Display Name</label>
+            <input id="srcName" class="input" value="${esc(existing ? existing.name : "")}" placeholder="e.g. SSC Polity Drive Pack" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="srcType">Source Type</label>
+              <select id="srcType" class="select">
+                <option value="drive" ${existing && existing.type === "drive" ? "selected" : ""}>Google Drive</option>
+                <option value="api" ${existing && existing.type === "api" ? "selected" : ""}>REST / Apps Script API</option>
+                <option value="csv" ${existing && existing.type === "csv" ? "selected" : ""}>Direct CSV URL</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="srcLang">Language</label>
+              <select id="srcLang" class="select">
+                <option value="both" ${existing && existing.lang === "both" ? "selected" : ""}>EN + HI</option>
+                <option value="en" ${existing && existing.lang === "en" ? "selected" : ""}>EN only</option>
+                <option value="hi" ${existing && existing.lang === "hi" ? "selected" : ""}>HI only</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="srcUrl">Link / Folder ID</label>
+            <input id="srcUrl" class="input mono" value="${esc(existing ? existing.url : "")}" placeholder="https://drive.google.com/..." />
+          </div>
+          <div class="field">
+            <label for="srcKey">Optional API Key (kept local)</label>
+            <div class="input-with-btn">
+              <input id="srcKey" type="password" class="input" placeholder="AIza..." />
+              <button type="button" class="input-inline-btn" id="toggleKeyBtn">Show</button>
+            </div>
+          </div>
+          <div class="row gap-2">
+            <button type="button" class="btn flex-1" id="cancelSrcBtn">Cancel</button>
+            <button type="button" class="btn btn-primary flex-1" id="saveSrcBtn">Save Source</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { root.innerHTML = ""; document.body.classList.remove("modal-open"); };
+    root.querySelector("#closeSrcModal").onclick = close;
+    root.querySelector("#cancelSrcBtn").onclick = close;
+    root.querySelector("#srcModalBg").onclick = (e) => { if (e.target.id === "srcModalBg") close(); };
+    root.querySelector("#toggleKeyBtn").onclick = () => {
+      const k = root.querySelector("#srcKey");
+      k.type = k.type === "password" ? "text" : "password";
+      root.querySelector("#toggleKeyBtn").textContent = k.type === "password" ? "Show" : "Hide";
+    };
+    root.querySelector("#saveSrcBtn").onclick = () => {
+      const name = root.querySelector("#srcName").value.trim() || "New Source";
+      const url = root.querySelector("#srcUrl").value.trim();
+      if (!url) { toast("Please enter a link or Folder ID."); return; }
+      if (isEdit) {
+        existing.name = name;
+        existing.type = root.querySelector("#srcType").value;
+        existing.lang = root.querySelector("#srcLang").value;
+        existing.url = url;
+        existing.hasKey = !!root.querySelector("#srcKey").value || existing.hasKey;
+      } else {
+        S.sources.push({
+          id: "s_" + Date.now(),
+          name,
+          type: root.querySelector("#srcType").value,
+          url,
+          hasKey: !!root.querySelector("#srcKey").value,
+          lang: root.querySelector("#srcLang").value,
+          role: "merge",
+          enabled: true,
+          status: "pending",
+          lastSync: "Not synced yet",
+          itemsLabel: "Ready"
+        });
+      }
+      save(); close(); render(); toast(isEdit ? "Source updated" : "Source added");
+    };
+  }
+
+  /* ===================== SCREEN 3: HOME / FOLDERS ===================== */
+  function getFolderList() {
+    const folders = D.DEFAULT_FOLDERS.slice();
+    const imported = S.questions.filter((q) => q.folderId === "imported");
+    if (imported.length) {
+      const bySub = {};
+      imported.forEach((q) => {
+        (bySub[q.subject] = bySub[q.subject] || []).push(q);
+      });
+      const files = Object.keys(bySub).map((sub) => {
+        const byChap = {};
+        bySub[sub].forEach((q) => {
+          (byChap[q.chapter] = byChap[q.chapter] || []).push(q);
+        });
+        return {
+          id: "imp_" + sub.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
+          name: { en: sub, hi: sub },
+          source: "CSV",
+          offline: true,
+          chapters: Object.keys(byChap).map((ch) => ({
+            id: "imp_ch_" + ch.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
+            name: { en: ch, hi: ch },
+            offline: true,
+            acc: 0,
+            done: 0,
+            explicitIds: byChap[ch].map((x) => x.id)
+          }))
+        };
+      });
+      folders.unshift({
+        id: "imported",
+        name: { en: "Imported Excel / CSV", hi: "आयातित Excel / CSV" },
+        sub: { en: `${imported.length} custom questions`, hi: `${imported.length} कस्टम प्रश्न` },
+        source: "File",
+        offline: true,
+        files
+      });
+    }
+    return folders;
+  }
+
+  function renderHome(el) {
+    if (!S.hasData) {
+      el.innerHTML = `
+        <div class="screen">
+          <div class="card-lg t-center col gap-3" style="padding:30px 18px">
+            <div class="icon-box-lg">${SVG.cloudOff}</div>
+            <h1 class="t-h1">${esc(t("noDataTitle"))}</h1>
+            <p class="t-xs">${esc(t("noDataSub"))}</p>
+            <button type="button" class="btn btn-primary btn-lg btn-full" id="dlFirstPackBtn">↓ Download First Pack (Demo)</button>
+            <button type="button" class="btn btn-full" id="cfgLinksBtn">Configure Drive / API Links</button>
+            <button type="button" class="btn btn-soft btn-full" id="quickCsvHomeBtn">Import Excel (.xlsx) / CSV File</button>
+          </div>
+        </div>
+      `;
+      el.querySelector("#dlFirstPackBtn").onclick = () => {
+        S.hasData = true;
+        S.sources.forEach((s) => { s.status = "synced"; s.lastSync = "Downloaded just now"; });
+        save(); render(); toast("Offline pack downloaded!");
+      };
+      el.querySelector("#cfgLinksBtn").onclick = () => go("settings");
+      el.querySelector("#quickCsvHomeBtn").onclick = () => go("settings");
+      return;
+    }
+
+    const folders = getFolderList();
+    const depth = S.folderPath.length;
+    const curFolder = depth >= 1 ? folders.find((f) => f.id === S.folderPath[0]) : null;
+    const curFile = depth >= 2 && curFolder ? curFolder.files.find((f) => f.id === S.folderPath[1]) : null;
+    const q = S.homeSearch.trim().toLowerCase();
+
+    let listHtml = "";
+    if (!curFolder) {
+      const items = folders.filter((f) => {
+        if (S.homeFilter === "offline" && !f.offline) return false;
+        if (S.homeFilter === "drive" && f.source !== "Drive") return false;
+        if (S.homeFilter === "api" && f.source !== "API") return false;
+        if (q && !txt(f.name).toLowerCase().includes(q) && !txt(f.sub).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      listHtml = `
+        <div class="${S.homeLayout === "grid" ? "grid-2 folder-grid" : "col folder-list"}">
+          ${items.map((f) => {
+            const count = S.questions.filter((x) => x.folderId === f.id).length || (f.files.reduce((a, fl) => a + fl.chapters.length, 0) * 10);
+            return `
+              <button type="button" class="folder-card" data-open-folder="${esc(f.id)}">
+                <div class="row-between" style="width:100%">
+                  <div class="icon-box">${SVG.folder}</div>
+                  <div class="row gap-1">
+                    <span class="badge ${f.source === "Drive" ? "badge-pri" : (f.source === "CSV" || f.source === "File" || f.source === "Excel") ? "badge-ok" : "badge-warn"}">${esc(f.source)}</span>
+                  </div>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="t-h3 truncate">${esc(txt(f.name))}</p>
+                  <p class="t-xs truncate">${esc(txt(f.sub))}</p>
+                  <div class="row-between mt-1">
+                    <span class="t-xs">${f.files.length} sets • ${count} MCQs</span>
+                    <span class="badge ${f.offline ? "badge-ok" : ""}">${f.offline ? "Offline" : "Online"}</span>
+                  </div>
+                </div>
+              </button>
+            `;
+          }).join("") || `<div class="card t-center t-xs" style="grid-column:1/-1">No folders match "${esc(S.homeSearch)}".</div>`}
+        </div>
+      `;
+    } else if (!curFile) {
+      const files = curFolder.files.filter((fl) => !q || txt(fl.name).toLowerCase().includes(q));
+      listHtml = `
+        <div class="col folder-list">
+          ${files.map((fl) => {
+            const count = fl.chapters.reduce((a, ch) => a + (ch.explicitIds ? ch.explicitIds.length : S.questions.filter((x) => x.chapterId === ch.id).length), 0);
+            return `
+              <button type="button" class="folder-card" data-open-file="${esc(fl.id)}">
+                <div class="icon-box">${SVG.file}</div>
+                <div class="min-w-0 flex-1">
+                  <div class="row-between">
+                    <p class="t-h3 truncate">${esc(txt(fl.name))}</p>
+                    <span class="badge ${fl.offline ? "badge-ok" : ""}">${fl.offline ? "Offline" : esc(fl.source)}</span>
+                  </div>
+                  <p class="t-xs mt-1">${fl.chapters.length} chapters • ${count} MCQs ready</p>
+                </div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+    } else {
+      const chaps = curFile.chapters.filter((ch) => !q || txt(ch.name).toLowerCase().includes(q));
+      listHtml = `
+        <div class="col">
+          ${chaps.map((ch) => {
+            const count = ch.explicitIds ? ch.explicitIds.length : S.questions.filter((x) => x.chapterId === ch.id).length;
+            return `
+              <div class="card col">
+                <div class="row-start">
+                  <div class="icon-box">${SVG.book}</div>
+                  <div class="min-w-0 flex-1">
+                    <div class="row-between">
+                      <p class="t-h3 truncate">${esc(txt(ch.name))}</p>
+                      <span class="badge ${ch.offline ? "badge-ok" : ""}">${ch.offline ? "Offline" : "Online"}</span>
+                    </div>
+                    <p class="t-xs mt-1">${count} MCQs${ch.acc ? ` • Best ${ch.acc}%` : " • Not attempted"}</p>
+                  </div>
+                </div>
+                <div class="progress ${ch.acc >= 75 ? "progress-ok" : ch.acc > 0 ? "progress-warn" : ""}">
+                  <div style="width:${ch.acc || 0}%"></div>
+                </div>
+                <div class="row gap-2">
+                  <button type="button" class="btn btn-primary btn-sm flex-1" data-start-ch="${esc(ch.id)}" data-mode="practice">${esc(t("practiceMode"))} →</button>
+                  <button type="button" class="btn btn-soft btn-sm flex-1" data-start-ch="${esc(ch.id)}" data-mode="exam">${esc(t("examMode"))}</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    const qz = S.activeQuiz;
+    const contTitle = qz ? qz.title : "Ch. 2 • Fundamental Rights";
+    const contSub = qz ? `${qz.subject} • ${Object.keys(qz.answers).length}/${qz.qIds.length} answered` : "Polity & Constitution • 5 ready MCQs";
+    const contPct = qz ? Math.round((Object.keys(qz.answers).length / Math.max(1, qz.qIds.length)) * 100) : 47;
+
+    el.innerHTML = `
+      <div class="screen">
+        ${depth === 0 && S.updateAvailable && !S.updateDismissed ? `
+          <div class="banner banner-info">
+            <div class="row-between">
+              <div class="min-w-0">
+                <p class="t-sm t-black">New pack v1.0.3 available on Drive</p>
+                <p class="t-xs">+40 new SSC CGL & UPPCS Polity questions</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="homeUpdateBtn">Update</button>
+            </div>
+          </div>
+        ` : ""}
+
+        ${depth === 0 ? `
+          <div class="hero-card">
+            <div class="row-start">
+              <div class="min-w-0">
+                <p class="hero-kicker">${esc(t("continueLabel"))}</p>
+                <p class="hero-title">${esc(contTitle)}</p>
+                <p class="hero-sub">${esc(contSub)}</p>
+              </div>
+              <span class="hero-pct">${contPct}%</span>
+            </div>
+            <div class="hero-bar"><div style="width:${contPct}%"></div></div>
+            <div class="row-between">
+              <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.28);color:#fff" id="homeDailyBtn">Daily Quiz (5 Qs)</button>
+              <button type="button" class="hero-btn" id="homeResumeBtn">${esc(t("resumeBtn"))}</button>
+            </div>
+          </div>
+
+          <div class="card row-between" style="cursor:pointer" id="homeFriendlyCard">
+            <div class="row min-w-0">
+              <div class="icon-box">${SVG.users}</div>
+              <div class="min-w-0">
+                <p class="t-h3">Friendly Quiz • Challenge Friends</p>
+                <p class="t-xs truncate">Live room or offline challenge code</p>
+              </div>
+            </div>
+            <span class="btn btn-soft btn-sm">Play →</span>
+          </div>
+        ` : ""}
+
+        <div class="row-between">
+          <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <button type="button" class="crumb-btn" id="crumbHome">${esc(t("home"))}</button>
+            ${curFolder ? `<span>/</span>${curFile ? `<button type="button" class="crumb-btn" id="crumbFolder">${esc(txt(curFolder.name))}</button>` : `<span class="crumb-current">${esc(txt(curFolder.name))}</span>`}` : ""}
+            ${curFile ? `<span>/</span><span class="crumb-current">${esc(txt(curFile.name))}</span>` : ""}
+          </nav>
+          <button type="button" class="btn btn-sm shrink-0" id="homeSyncBtn">↻ ${esc(t("sync"))}</button>
+        </div>
+
+        <div class="row">
+          <div class="search-wrap">
+            ${SVG.search}
+            <input type="search" class="input" id="homeSearchInput" value="${esc(S.homeSearch)}" placeholder="${esc(t("searchPh"))}" />
+          </div>
+          ${depth === 0 ? `<button type="button" class="icon-btn" id="layoutBtn" title="Switch grid/list">${S.homeLayout === "grid" ? "☰" : "⊞"}</button>` : ""}
+        </div>
+
+        ${depth === 0 ? `
+          <div class="chips">
+            ${["all", "offline", "drive", "api"].map((k) => `<button type="button" class="chip ${S.homeFilter === k ? "active" : ""}" data-hfilter="${k}">${esc(t(k))}</button>`).join("")}
+          </div>
+        ` : ""}
+
+        ${listHtml}
+      </div>
+    `;
+
+    const up = el.querySelector("#homeUpdateBtn");
+    if (up) up.onclick = () => go("updates");
+    const rs = el.querySelector("#homeResumeBtn");
+    if (rs) rs.onclick = () => {
+      if (S.activeQuiz) go("quiz");
+      else startQuizByChapter("pol_fr", "Fundamental Rights", "Polity", "practice");
+    };
+    const dq = el.querySelector("#homeDailyBtn");
+    if (dq) dq.onclick = () => {
+      const ids = D.seededShuffle(S.questions, "daily_2026_12_25").slice(0, 5).map((x) => x.id);
+      startQuiz("Daily Quiz • 25 Dec", "Mixed", ids, "exam");
+    };
+    const fc = el.querySelector("#homeFriendlyCard");
+    if (fc) fc.onclick = () => go("friends");
+    const ch = el.querySelector("#crumbHome");
+    if (ch) ch.onclick = () => { S.folderPath = []; render(); };
+    const cf = el.querySelector("#crumbFolder");
+    if (cf) cf.onclick = () => { S.folderPath = [S.folderPath[0]]; render(); };
+    el.querySelector("#homeSyncBtn").onclick = () => toast(`All ${S.questions.length} MCQs synced offline!`);
+    el.querySelector("#homeSearchInput").oninput = (e) => {
+      S.homeSearch = e.target.value;
+      const pos = e.target.selectionStart;
+      render();
+      const inp = el.querySelector("#homeSearchInput");
+      if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (_) {} }
+    };
+    const lb = el.querySelector("#layoutBtn");
+    if (lb) lb.onclick = () => { S.homeLayout = S.homeLayout === "grid" ? "list" : "grid"; save(); render(); };
+    el.querySelectorAll("[data-hfilter]").forEach((b) => {
+      b.onclick = () => { S.homeFilter = b.dataset.hfilter; render(); };
+    });
+    el.querySelectorAll("[data-open-folder]").forEach((b) => {
+      b.onclick = () => { S.folderPath = [b.dataset.openFolder]; S.homeSearch = ""; render(); };
+    });
+    el.querySelectorAll("[data-open-file]").forEach((b) => {
+      b.onclick = () => { S.folderPath = [S.folderPath[0], b.dataset.openFile]; S.homeSearch = ""; render(); };
+    });
+    el.querySelectorAll("[data-start-ch]").forEach((b) => {
+      b.onclick = () => {
+        const chObj = curFile.chapters.find((c) => c.id === b.dataset.startCh);
+        if (chObj && chObj.explicitIds) {
+          startQuiz(txt(chObj.name), txt(curFile.name), chObj.explicitIds, b.dataset.mode);
+        } else {
+          startQuizByChapter(b.dataset.startCh, txt(chObj ? chObj.name : "Chapter"), txt(curFile.name), b.dataset.mode);
+        }
+      };
+    });
+  }
+
+  /* ===================== SCREEN 4: QUIZ / MCQ ===================== */
+  function renderQuiz(el) {
+    const qz = S.activeQuiz;
+    if (!qz) return go("home");
+    const qObj = getQ(qz.qIds[qz.idx]);
+    if (!qObj) return go("home");
+    const q = qView(qObj);
+    const pick = qz.answers[qz.idx];
+    const isFlagged = S.bookmarks.includes(q.id);
+    const reveal = qz.mode === "practice" && !!pick;
+    const answeredCount = Object.keys(qz.answers).length;
+    const pct = Math.round(((qz.idx + 1) / qz.qIds.length) * 100);
+
+    el.innerHTML = `
+      <div class="screen">
+        <div class="row-between">
+          <div class="seg-group">
+            <button type="button" class="seg-btn ${qz.mode === "practice" ? "active" : ""}" id="qModePractice">${esc(t("practiceMode"))}</button>
+            <button type="button" class="seg-btn ${qz.mode === "exam" ? "active" : ""}" id="qModeExam">${esc(t("examMode"))}</button>
+          </div>
+          <div class="row gap-1">
+            <span class="badge badge-pri mono" id="qTimerBadge">${fmtTime(qz.sec)}</span>
+            <button type="button" class="btn btn-sm" id="qMatrixBtn">${S.lang === "hi" ? "ग्रिड" : "Grid"} (${answeredCount}/${qz.qIds.length})</button>
+          </div>
+        </div>
+
+        <div class="progress"><div style="width:${pct}%"></div></div>
+
+        ${S.quizShowMatrix ? `
+          <div class="card col">
+            <div class="row-between">
+              <span class="t-h3">Question Palette</span>
+              <button type="button" class="btn btn-primary btn-sm" id="qMatrixSubmitBtn">${esc(t("submit"))} Test</button>
+            </div>
+            <div class="matrix-grid">
+              ${qz.qIds.map((id, i) => {
+                const a = qz.answers[i];
+                const flagged = S.bookmarks.includes(id);
+                let cls = "";
+                if (i === qz.idx) cls += " current";
+                if (a) {
+                  if (qz.mode === "practice") {
+                    const qItem = getQ(id);
+                    cls += (qItem && a === qItem.ans) ? " correct" : " wrong";
+                  } else {
+                    cls += " answered";
+                  }
+                }
+                if (flagged) cls += " flagged";
+                return `<button type="button" class="matrix-cell ${cls}" data-jump-q="${i}">${i + 1}</button>`;
+              }).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        <div class="card-lg col gap-3">
+          <div class="row-between">
+            <div class="row-wrap">
+              <span class="badge badge-pri">Q ${qz.idx + 1} / ${qz.qIds.length}</span>
+              ${q.exam ? `<span class="badge">${esc(q.exam)}</span>` : ""}
+            </div>
+            <div class="row gap-1">
+              <button type="button" class="btn btn-sm ${isFlagged ? "btn-soft" : ""}" id="qFlagBtn" title="Bookmark question">${isFlagged ? "★" : "☆"}</button>
+              <button type="button" class="btn btn-sm" id="qReportBtn" title="Report issue">${SVG.flag}</button>
+            </div>
+          </div>
+
+          <h1 class="q-text">${esc(q.q)}</h1>
+
+          <div class="col">
+            ${q.options.map((opt) => {
+              let cls = "";
+              if (reveal) {
+                if (opt.key === q.ans) cls = "correct";
+                else if (opt.key === pick) cls = "wrong";
+              } else if (opt.key === pick) {
+                cls = "selected";
+              }
+              return `
+                <button type="button" class="option-btn ${cls}" data-pick="${opt.key}" ${reveal ? "disabled" : ""}>
+                  <span class="option-key">${opt.key}</span>
+                  <span class="opt-text flex-1">${esc(opt.text)}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+
+          ${(reveal || S.quizShowNote) && q.e ? `
+            <div class="banner banner-info">
+              <div class="row-between">
+                <span class="t-h3 t-pri">${esc(t("explanation"))}</span>
+                <span class="badge badge-ok">Ans: ${q.ans}</span>
+              </div>
+              <p class="exp-text">${esc(q.e)}</p>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="grid-4">
+          <button type="button" class="btn btn-sm" id="qPrevBtn" ${qz.idx === 0 ? "disabled" : ""}>${esc(t("prev"))}</button>
+          <button type="button" class="btn btn-sm" id="qNoteBtn" ${!q.e ? "disabled" : ""}>${S.quizShowNote ? esc(t("hideNote")) : esc(t("note"))}</button>
+          <button type="button" class="btn btn-sm" id="qClearBtn" ${!pick ? "disabled" : ""}>${esc(t("clear"))}</button>
+          ${qz.idx < qz.qIds.length - 1
+            ? `<button type="button" class="btn btn-primary btn-sm" id="qNextBtn">${esc(t("next"))}</button>`
+            : `<button type="button" class="btn btn-ok btn-sm" id="qSubmitBtn">${esc(t("submit"))}</button>`}
+        </div>
+        ${qz.idx < qz.qIds.length - 1 ? `<button type="button" class="btn btn-soft btn-sm btn-full" id="qSubmitBottomBtn">${S.lang === "hi" ? `टेस्ट सबमिट करें (${answeredCount}/${qz.qIds.length} हल)` : `Submit Test (${answeredCount}/${qz.qIds.length} answered)`}</button>` : ""}
+      </div>
+    `;
+
+    // Start live quiz timer
+    quizTimer = setInterval(() => {
+      if (document.hidden || !S.activeQuiz) return;
+      S.activeQuiz.sec++;
+      const badge = document.getElementById("qTimerBadge");
+      if (badge) badge.textContent = fmtTime(S.activeQuiz.sec);
+    }, 1000);
+
+    el.querySelector("#qModePractice").onclick = () => { qz.mode = "practice"; save(); render(); };
+    el.querySelector("#qModeExam").onclick = () => { qz.mode = "exam"; S.quizShowNote = false; save(); render(); };
+    el.querySelector("#qMatrixBtn").onclick = () => { S.quizShowMatrix = !S.quizShowMatrix; render(); };
+    const ms = el.querySelector("#qMatrixSubmitBtn");
+    if (ms) ms.onclick = openSubmitModal;
+    el.querySelectorAll("[data-jump-q]").forEach((b) => {
+      b.onclick = () => { qz.idx = Number(b.dataset.jumpQ); S.quizShowNote = false; save(); render(); };
+    });
+    el.querySelector("#qFlagBtn").onclick = () => {
+      const i = S.bookmarks.indexOf(q.id);
+      if (i >= 0) { S.bookmarks.splice(i, 1); toast("Removed from Bookmarks"); }
+      else { S.bookmarks.unshift(q.id); toast("★ Saved to Bookmarks!"); }
+      save(); render();
+    };
+    el.querySelector("#qReportBtn").onclick = () => openReportModal(q);
+    el.querySelectorAll("[data-pick]").forEach((b) => {
+      b.onclick = () => {
+        qz.answers[qz.idx] = b.dataset.pick;
+        save();
+        render();
+      };
+    });
+    el.querySelector("#qPrevBtn").onclick = () => { if (qz.idx > 0) { qz.idx--; S.quizShowNote = false; save(); render(); } };
+    el.querySelector("#qNoteBtn").onclick = () => { S.quizShowNote = !S.quizShowNote; render(); };
+    el.querySelector("#qClearBtn").onclick = () => { delete qz.answers[qz.idx]; S.quizShowNote = false; save(); render(); };
+    const nx = el.querySelector("#qNextBtn");
+    if (nx) nx.onclick = () => { if (qz.idx < qz.qIds.length - 1) { qz.idx++; S.quizShowNote = false; save(); render(); } };
+    const sb = el.querySelector("#qSubmitBtn");
+    if (sb) sb.onclick = openSubmitModal;
+    const sbb = el.querySelector("#qSubmitBottomBtn");
+    if (sbb) sbb.onclick = openSubmitModal;
+  }
+
+  function openSubmitModal() {
+    const qz = S.activeQuiz;
+    if (!qz) return;
+    const ans = Object.keys(qz.answers).length;
+    const left = qz.qIds.length - ans;
+    const root = document.getElementById("modalRoot");
+    document.body.classList.add("modal-open");
+    root.innerHTML = `
+      <div class="modal-backdrop" id="subBg">
+        <div class="modal-card t-center">
+          <h2 class="t-h1">Submit Test?</h2>
+          <p class="t-xs">${esc(qz.title)} • ${fmtTime(qz.sec)}</p>
+          <div class="grid-2">
+            <div class="stat-box"><div class="stat-val t-ok">${ans}</div><div class="stat-label">Answered</div></div>
+            <div class="stat-box"><div class="stat-val ${left ? "t-warn" : "t-muted"}">${left}</div><div class="stat-label">Unanswered</div></div>
+          </div>
+          <div class="row gap-2">
+            <button type="button" class="btn flex-1" id="subCancel">Continue</button>
+            <button type="button" class="btn btn-primary flex-1" id="subFinish">Finish & Score</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { root.innerHTML = ""; document.body.classList.remove("modal-open"); };
+    root.querySelector("#subCancel").onclick = close;
+    root.querySelector("#subBg").onclick = (e) => { if (e.target.id === "subBg") close(); };
+    root.querySelector("#subFinish").onclick = () => { close(); finishQuiz(); };
+  }
+
+  function openLeaveQuizModal() {
+    const root = document.getElementById("modalRoot");
+    document.body.classList.add("modal-open");
+    root.innerHTML = `
+      <div class="modal-backdrop" id="lvBg">
+        <div class="modal-card t-center">
+          <h2 class="t-h2">Pause Quiz?</h2>
+          <p class="t-xs">Your progress is saved automatically. You can resume anytime from Home → Continue Studying.</p>
+          <div class="row gap-2">
+            <button type="button" class="btn flex-1" id="lvStay">Stay</button>
+            <button type="button" class="btn btn-primary flex-1" id="lvGo">Save & Home</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { root.innerHTML = ""; document.body.classList.remove("modal-open"); };
+    root.querySelector("#lvStay").onclick = close;
+    root.querySelector("#lvBg").onclick = (e) => { if (e.target.id === "lvBg") close(); };
+    root.querySelector("#lvGo").onclick = () => { close(); go("home"); };
+  }
+
+  /* ===================== SCREEN 5: RESULTS & REVIEW ===================== */
+  function renderResults(el) {
+    const r = S.lastResult;
+    if (!r) return go("home");
+    const items = r.qIds.map((id, i) => {
+      const qObj = getQ(id);
+      if (!qObj) return null;
+      const q = qView(qObj);
+      const userAns = r.answers[i] || null;
+      const status = !userAns ? "skipped" : userAns === q.ans ? "correct" : "wrong";
+      return { q, userAns, status, idx: i, flagged: S.bookmarks.includes(q.id) };
+    }).filter(Boolean);
+
+    const correct = items.filter((x) => x.status === "correct").length;
+    const wrong = items.filter((x) => x.status === "wrong").length;
+    const skipped = items.filter((x) => x.status === "skipped").length;
+    const wrongIds = items.filter((x) => x.status !== "correct").map((x) => x.q.id);
+    const filtered = items.filter((x) => {
+      if (S.reviewFilter === "all") return true;
+      if (S.reviewFilter === "flagged") return x.flagged;
+      return x.status === S.reviewFilter;
+    });
+
+    el.innerHTML = `
+      <div class="screen">
+        <div class="card-lg t-center col gap-2">
+          <div class="score-ring" style="--pct:${r.pct}%">
+            <div class="score-ring-inner">
+              <span class="t-h1">${r.pct}%</span>
+              <span class="t-xs">${correct}/${items.length}</span>
+            </div>
+          </div>
+          <h1 class="t-h1">${r.pct >= 80 ? "Great Job!" : r.pct >= 50 ? "Good Attempt!" : "Keep Practicing"}</h1>
+          <p class="t-xs">${esc(r.title)} • ${fmtTime(r.timeSec)} • ${r.mode === "exam" ? "Exam Mode" : "Practice Mode"}</p>
+          <div class="grid-3">
+            <div class="stat-box"><div class="stat-val t-ok">${correct}</div><div class="stat-label">Correct</div></div>
+            <div class="stat-box"><div class="stat-val t-err">${wrong}</div><div class="stat-label">Wrong</div></div>
+            <div class="stat-box"><div class="stat-val t-warn">${skipped}</div><div class="stat-label">Skipped</div></div>
+          </div>
+          <div class="grid-2 mt-1">
+            ${wrongIds.length ? `<button type="button" class="btn btn-primary" id="retryWrongBtn">Retry Wrong (${wrongIds.length})</button>` : `<button type="button" class="btn btn-ok" id="perfectBtn">Challenge Friends</button>`}
+            <button type="button" class="btn btn-soft" id="retakeAllBtn">Retake All</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-full" id="backHomeResBtn">← Back to Chapters</button>
+        </div>
+
+        <div class="row-between">
+          <h2 class="t-h2">Question Review Audit</h2>
+          <button type="button" class="btn btn-sm" id="toggleNotesBtn">${S.showReviewNotes ? "Hide Notes" : "Show Notes"}</button>
+        </div>
+
+        <div class="chips" style="flex-wrap:wrap">
+          ${[
+            ["all", `All (${items.length})`],
+            ["correct", `Correct (${correct})`],
+            ["wrong", `Wrong (${wrong})`],
+            ["skipped", `Skipped (${skipped})`],
+            ["flagged", `Flagged (${items.filter((x) => x.flagged).length})`]
+          ].map(([id, lbl]) => `<button type="button" class="chip ${S.reviewFilter === id ? "active" : ""}" data-rfilt="${id}">${lbl}</button>`).join("")}
+        </div>
+
+        <div class="col">
+          ${filtered.map((it) => `
+            <div class="card col">
+              <div class="row-between">
+                <div class="row-wrap">
+                  <span class="badge ${it.status === "correct" ? "badge-ok" : it.status === "wrong" ? "badge-err" : "badge-warn"}">Q${it.idx + 1} • ${it.status.toUpperCase()}</span>
+                  ${it.q.exam ? `<span class="badge">${esc(it.q.exam)}</span>` : ""}
+                </div>
+                <div class="row gap-1">
+                  <button type="button" class="btn btn-sm" data-res-flag="${esc(it.q.id)}">${it.flagged ? "★" : "☆"}</button>
+                  <button type="button" class="btn btn-sm" data-res-rep="${esc(it.q.id)}">${SVG.flag}</button>
+                </div>
+              </div>
+              <p class="t-h3">${esc(it.q.q)}</p>
+              <div class="row-wrap">
+                <span class="badge ${it.status === "correct" ? "badge-ok" : "badge-err"}">Your Answer: ${it.userAns || "Skipped"}</span>
+                <span class="badge badge-ok">Correct: ${it.q.ans}</span>
+              </div>
+              ${S.showReviewNotes && it.q.e ? `<div class="card-muted t-xs">${esc(it.q.e)}</div>` : ""}
+            </div>
+          `).join("") || `<div class="card t-center t-xs">No questions in this filter.</div>`}
+        </div>
+      </div>
+    `;
+
+    const rw = el.querySelector("#retryWrongBtn");
+    if (rw) rw.onclick = () => startQuiz(r.title + " (Retry)", r.subject, wrongIds, "practice");
+    const pf = el.querySelector("#perfectBtn");
+    if (pf) pf.onclick = () => go("friends");
+    el.querySelector("#retakeAllBtn").onclick = () => startQuiz(r.title, r.subject, r.qIds, r.mode);
+    el.querySelector("#backHomeResBtn").onclick = () => go("home");
+    el.querySelector("#toggleNotesBtn").onclick = () => { S.showReviewNotes = !S.showReviewNotes; render(); };
+    el.querySelectorAll("[data-rfilt]").forEach((b) => {
+      b.onclick = () => { S.reviewFilter = b.dataset.rfilt; render(); };
+    });
+    el.querySelectorAll("[data-res-flag]").forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.resFlag;
+        const idx = S.bookmarks.indexOf(id);
+        if (idx >= 0) S.bookmarks.splice(idx, 1); else S.bookmarks.unshift(id);
+        save(); render();
+      };
+    });
+    el.querySelectorAll("[data-res-rep]").forEach((b) => {
+      b.onclick = () => {
+        const qObj = getQ(b.dataset.resRep);
+        if (qObj) openReportModal(qView(qObj));
+      };
+    });
+  }
+
+  /* ===================== SCREEN 6a: BOOKMARKS ===================== */
+  function renderBookmarks(el) {
+    const items = S.bookmarks.map((id) => getQ(id)).filter(Boolean).map(qView);
+    const subjects = ["All", ...new Set(items.map((x) => x.subject))];
+    const q = S.bmSearch.trim().toLowerCase();
+    const shown = items.filter((it) => {
+      if (S.bmSubject !== "All" && it.subject !== S.bmSubject) return false;
+      if (q && !it.q.toLowerCase().includes(q) && !it.chapter.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    el.innerHTML = `
+      <div class="screen">
+        <div class="card row-between">
+          <div>
+            <h2 class="t-h2">${items.length} Flagged Questions</h2>
+            <p class="t-xs">Saved offline for quick revision</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="reviseAllBtn" ${!items.length ? "disabled" : ""}>Revise All →</button>
+        </div>
+
+        <div class="search-wrap">
+          ${SVG.search}
+          <input type="search" class="input" id="bmSearchInp" value="${esc(S.bmSearch)}" placeholder="Search bookmarked questions..." />
+        </div>
+
+        <div class="chips">
+          ${subjects.map((sub) => `<button type="button" class="chip ${S.bmSubject === sub ? "active" : ""}" data-bmsub="${esc(sub)}">${esc(sub)}</button>`).join("")}
+        </div>
+
+        <div class="col">
+          ${shown.map((it) => {
+            const rev = !!S.bmRevealed[it.id];
+            const ansOpt = it.options.find((o) => o.key === it.ans);
+            return `
+              <div class="card col">
+                <div class="row-between">
+                  <div class="row-wrap">
+                    <span class="badge badge-pri">${esc(it.subject)}</span>
+                    <span class="badge">${esc(it.chapter)}</span>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-danger" data-bm-rm="${esc(it.id)}">Remove</button>
+                </div>
+                <p class="t-h3">${esc(it.q)}</p>
+                ${rev ? `<div class="banner banner-ok"><p class="t-sm t-ok t-bold">Answer: ${it.ans}${ansOpt ? " — " + esc(ansOpt.text) : ""}</p>${it.e ? `<p class="t-xs mt-1">${esc(it.e)}</p>` : ""}</div>` : ""}
+                <div class="row gap-2">
+                  <button type="button" class="btn btn-soft btn-sm flex-1" data-bm-rev="${esc(it.id)}">${rev ? "Hide Answer" : "Reveal Answer"}</button>
+                  <button type="button" class="btn btn-sm" data-bm-rep="${esc(it.id)}">${SVG.flag}</button>
+                </div>
+              </div>
+            `;
+          }).join("") || `<div class="card t-center t-xs">No saved bookmarks yet. Tap ☆ on any question in a quiz!</div>`}
+        </div>
+      </div>
+    `;
+
+    el.querySelector("#reviseAllBtn").onclick = () => startQuiz("Flagged Revision Quiz", "Bookmarks", S.bookmarks.slice(), "practice");
+    el.querySelector("#bmSearchInp").oninput = (e) => {
+      S.bmSearch = e.target.value;
+      const pos = e.target.selectionStart;
+      render();
+      const inp = el.querySelector("#bmSearchInp");
+      if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (_) {} }
+    };
+    el.querySelectorAll("[data-bmsub]").forEach((b) => {
+      b.onclick = () => { S.bmSubject = b.dataset.bmsub; render(); };
+    });
+    el.querySelectorAll("[data-bm-rev]").forEach((b) => {
+      b.onclick = () => { S.bmRevealed[b.dataset.bmRev] = !S.bmRevealed[b.dataset.bmRev]; render(); };
+    });
+    el.querySelectorAll("[data-bm-rm]").forEach((b) => {
+      b.onclick = () => {
+        S.bookmarks = S.bookmarks.filter((id) => id !== b.dataset.bmRm);
+        save(); render(); toast("Bookmark removed");
+      };
+    });
+    el.querySelectorAll("[data-bm-rep]").forEach((b) => {
+      b.onclick = () => { const qObj = getQ(b.dataset.bmRep); if (qObj) openReportModal(qView(qObj)); };
+    });
+  }
+
+  /* ===================== SCREEN 6b: HISTORY ===================== */
+  function renderHistory(el) {
+    const totalTests = S.history.length;
+    const avgAcc = totalTests ? Math.round(S.history.reduce((a, h) => a + (h.pct || 0), 0) / totalTests) : 0;
+    const totalQs = S.history.reduce((a, h) => a + (h.total || 0), 0);
+    const chartData = S.history.slice(0, 7).reverse();
+
+    el.innerHTML = `
+      <div class="screen">
+        <div class="grid-2">
+          <div class="stat-box"><div class="stat-val t-pri">${totalTests}</div><div class="stat-label">Tests Taken</div></div>
+          <div class="stat-box"><div class="stat-val t-ok">${avgAcc}%</div><div class="stat-label">Avg Accuracy</div></div>
+          <div class="stat-box"><div class="stat-val">${totalQs}</div><div class="stat-label">Questions Solved</div></div>
+          <div class="stat-box"><div class="stat-val t-warn">5 days</div><div class="stat-label">Study Streak</div></div>
+        </div>
+
+        <div class="card col">
+          <div class="row-between">
+            <h2 class="t-h2">Recent Accuracy Trend</h2>
+            <span class="badge badge-ok">Last ${chartData.length}</span>
+          </div>
+          <div class="chart-bars">
+            ${chartData.map((h) => `
+              <div class="chart-col">
+                <span class="t-xs t-bold">${h.pct}%</span>
+                <div class="chart-bar-wrap">
+                  <div class="chart-bar ${h.pct >= 80 ? "good" : h.pct >= 60 ? "" : "mid"}" style="height:${Math.max(10, h.pct)}%"></div>
+                </div>
+                <span class="t-xs truncate" style="max-width:44px">${esc(h.title.split(" ")[0])}</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <h2 class="t-h2">Past Attempts</h2>
+        <div class="col">
+          ${S.history.map((h, i) => `
+            <button type="button" class="folder-card" data-open-hist="${i}">
+              <div class="row-between" style="width:100%">
+                <div class="min-w-0">
+                  <p class="t-h3 truncate">${esc(h.title)}</p>
+                  <p class="t-xs">${esc(h.date)} • ${fmtTime(h.timeSec)} • ${h.mode === "exam" ? "Exam" : "Practice"}</p>
+                </div>
+                <div class="t-center shrink-0">
+                  <span class="badge ${h.pct >= 80 ? "badge-ok" : h.pct >= 60 ? "badge-pri" : "badge-warn"}">${h.score}/${h.total} (${h.pct}%)</span>
+                </div>
+              </div>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `;
+
+    el.querySelectorAll("[data-open-hist]").forEach((b) => {
+      b.onclick = () => {
+        const h = S.history[Number(b.dataset.openHist)];
+        if (!h) return;
+        S.lastResult = Object.assign({}, h, { qIds: h.qIds || ["pol_fr_1","pol_fr_2","pol_fr_3","pol_fr_4","pol_fr_5"], answers: h.answers || {} });
+        S.reviewFilter = "all";
+        go("results");
+      };
+    });
+  }
+
+  /* ===================== SCREEN 6c: PROFILE & HELP ===================== */
+  function renderProfile(el) {
+    el.innerHTML = `
+      <div class="screen">
+        <div class="card row">
+          <div class="avatar avatar-lg">${esc(S.user.name.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase())}</div>
+          <div class="min-w-0 flex-1">
+            <div class="row-wrap">
+              <h2 class="t-h2 truncate">${esc(S.user.name)}</h2>
+              <span class="badge badge-ok">Verified</span>
+            </div>
+            <p class="t-xs truncate">${esc(S.user.email)}</p>
+          </div>
+        </div>
+
+        <div class="card-muted row-between">
+          <div class="min-w-0">
+            <p class="t-xs">Verified Device ID</p>
+            <p class="t-sm t-black mono truncate">${esc(S.user.deviceId)}</p>
+          </div>
+          <button type="button" class="btn btn-sm" id="profCopyId">Copy</button>
+        </div>
+
+        <div class="grid-3">
+          <div class="stat-box"><div class="stat-val t-pri">${S.questions.length}</div><div class="stat-label">MCQs Cached</div></div>
+          <div class="stat-box"><div class="stat-val t-ok">${S.bookmarks.length}</div><div class="stat-label">Bookmarks</div></div>
+          <div class="stat-box"><div class="stat-val">${S.reports.length}</div><div class="stat-label">Reports</div></div>
+        </div>
+
+        <div class="card col">
+          <h2 class="t-h2">Quick Controls</h2>
+          <div class="row-between">
+            <div>
+              <p class="t-h3">Dark Mode</p>
+              <p class="t-xs">Switch light and dark reading theme</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="profDarkToggle" ${S.theme === "dark" ? "checked" : ""} />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <div class="row-between">
+            <div>
+              <p class="t-h3">Backend Mode</p>
+              <p class="t-xs">${FB && FB.isConfigured() ? "Firebase Auth & Firestore active" : "Offline Demo (edit firebase-config.js)"}</p>
+            </div>
+            <span class="badge ${FB && FB.isConfigured() ? "badge-ok" : "badge-warn"}">${FB && FB.isConfigured() ? "Live" : "Demo"}</span>
+          </div>
+          <div class="row gap-2">
+            <button type="button" class="btn btn-sm flex-1" id="profSourcesBtn">Sources &amp; Excel</button>
+            <button type="button" class="btn btn-sm flex-1" id="profCheckUpdBtn">Check Update</button>
+          </div>
+          <button type="button" class="btn btn-soft btn-sm btn-full" id="profReportBtn">Report a Question / View Queue (${S.reports.length})</button>
+        </div>
+
+        <div class="card col">
+          <h2 class="t-h2">Help & Contact Admin</h2>
+          <p class="t-xs">Need a device reset, approval, or content help?</p>
+          <div class="grid-3">
+            <button type="button" class="btn btn-sm" id="helpWA">WhatsApp</button>
+            <button type="button" class="btn btn-sm" id="helpTG">Telegram</button>
+            <button type="button" class="btn btn-sm" id="helpMail">Email</button>
+          </div>
+        </div>
+
+        ${S.reports.length ? `
+          <div class="card col">
+            <h2 class="t-h2">My Recent Reports</h2>
+            ${S.reports.slice(0, 4).map((rp) => `
+              <div class="card-muted col-sm">
+                <div class="row-between">
+                  <span class="badge badge-warn">${esc(rp.type)}</span>
+                  <span class="t-xs">${esc(rp.status)}</span>
+                </div>
+                <p class="t-xs t-bold truncate">${esc(rp.qPreview)}</p>
+                ${rp.note ? `<p class="t-xs">${esc(rp.note)}</p>` : ""}
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+
+        <div class="grid-2">
+          <button type="button" class="btn btn-sm" id="resetDemoBtn">Reset Demo Data</button>
+          <button type="button" class="btn btn-danger btn-sm" id="signOutBtn">Sign Out</button>
+        </div>
+      </div>
+    `;
+
+    el.querySelector("#profCopyId").onclick = () => copyText(S.user.deviceId, "Device ID copied!");
+    el.querySelector("#profDarkToggle").onchange = (e) => {
+      S.theme = e.target.checked ? "dark" : "light";
+      applyThemeAndFont(); save(); renderChrome();
+    };
+    el.querySelector("#profSourcesBtn").onclick = () => go("settings");
+    el.querySelector("#profCheckUpdBtn").onclick = async () => {
+      if (FB) {
+        const res = FB.checkAppUpdate();
+        if (res.native) { toast("Checking GitHub / Drive for updates..."); return; }
+      }
+      const mUrl = (CFG.updater && CFG.updater.githubManifestUrl) || "manifest.json";
+      try {
+        const r = await fetch(mUrl, { cache: "no-store" });
+        if (!r.ok) throw 0;
+        const m = await r.json();
+        toast(`Latest version on GitHub: v${m.version || S.packVersion}`);
+      } catch (_) {
+        go("updates");
+      }
+    };
+    el.querySelector("#profReportBtn").onclick = () => openReportModal(qView(S.questions[0]));
+    el.querySelector("#helpWA").onclick = () => copyText(`Hi Admin, need help with Parikshawala (Device: ${S.user.deviceId})`, "WhatsApp message copied!");
+    el.querySelector("#helpTG").onclick = () => copyText(`@parikshawala_admin • Device: ${S.user.deviceId}`, "Telegram handle copied!");
+    el.querySelector("#helpMail").onclick = () => copyText("support@parikshawala.in", "Support email copied!");
+    el.querySelector("#resetDemoBtn").onclick = () => {
+      localStorage.removeItem(STORE_KEY);
+      S = defaultState();
+      S.screen = "home";
+      applyThemeAndFont();
+      render();
+      toast("Demo data reset!");
+    };
+    el.querySelector("#signOutBtn").onclick = async () => {
+      if (FB) await FB.signOut();
+      S.isAuthed = false;
+      S.loginState = "signin";
+      go("login");
+      toast("Signed out");
+    };
+  }
+
+  /* ===================== SCREEN 6d: UPDATES & NOTICES ===================== */
+  function renderUpdates(el) {
+    el.innerHTML = `
+      <div class="screen">
+        ${S.updateAvailable ? `
+          <div class="banner banner-info col">
+            <div class="row-between">
+              <div>
+                <h2 class="t-h2">Drive Update Available • v1.0.3</h2>
+                <p class="t-xs">+40 new Polity MCQs • 1.2 MB UI/data pack</p>
+              </div>
+              <span class="badge badge-pri">New</span>
+            </div>
+            <div class="progress hidden" id="updProgWrap"><div id="updProgBar" style="width:0%"></div></div>
+            <div class="row gap-2">
+              <button type="button" class="btn btn-sm flex-1" id="updLaterBtn">Later</button>
+              <button type="button" class="btn btn-primary btn-sm flex-1" id="updDownloadBtn">Download Now</button>
+            </div>
+          </div>
+        ` : `
+          <div class="banner banner-ok">
+            <p class="t-sm t-ok t-bold">You're up to date (v${esc(S.packVersion)})</p>
+            <p class="t-xs">All offline packs match the latest Drive manifest.</p>
+          </div>
+        `}
+
+        <div class="hero-card">
+          <div class="row-between">
+            <div>
+              <p class="hero-kicker">Daily Challenge • 25 Dec 2026</p>
+              <p class="hero-title">Daily Mixed Quiz (5 Qs)</p>
+              <p class="hero-sub">Keep your 5-day study streak alive</p>
+            </div>
+          </div>
+          <button type="button" class="hero-btn" id="updDailyBtn">Start Daily Quiz →</button>
+        </div>
+
+        <h2 class="t-h2">Announcements</h2>
+        <div class="col">
+          ${D.DEFAULT_ANNOUNCEMENTS.map((a) => `
+            <div class="card col-sm">
+              <div class="row-between">
+                <span class="badge badge-pri">${esc(txt(a.tag))}</span>
+                <span class="t-xs">${esc(a.date)}</span>
+              </div>
+              <p class="t-h3">${esc(txt(a.title))}</p>
+              <p class="t-xs">${esc(txt(a.body))}</p>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+
+    const later = el.querySelector("#updLaterBtn");
+    if (later) later.onclick = () => { S.updateDismissed = true; save(); go("home"); };
+    const dl = el.querySelector("#updDownloadBtn");
+    if (dl) dl.onclick = () => {
+      dl.disabled = true;
+      dl.textContent = "Downloading...";
+      const wrap = el.querySelector("#updProgWrap");
+      const bar = el.querySelector("#updProgBar");
+      wrap.classList.remove("hidden");
+      let p = 0;
+      const iv = setInterval(() => {
+        p += 25;
+        bar.style.width = p + "%";
+        if (p >= 100) {
+          clearInterval(iv);
+          S.packVersion = "1.0.3";
+          S.updateAvailable = false;
+          save();
+          render();
+          toast("Updated to pack v1.0.3!");
+        }
+      }, 180);
+    };
+    el.querySelector("#updDailyBtn").onclick = () => {
+      const ids = D.seededShuffle(S.questions, "daily_2026_12_25").slice(0, 5).map((x) => x.id);
+      startQuiz("Daily Quiz • 25 Dec", "Mixed", ids, "exam");
+    };
+  }
+
+  /* ===================== REPORT QUESTION MODAL ===================== */
+  function openReportModal(q) {
+    const root = document.getElementById("modalRoot");
+    document.body.classList.add("modal-open");
+    let issue = "Wrong Answer";
+    root.innerHTML = `
+      <div class="modal-backdrop" id="repBg">
+        <div class="modal-card">
+          <div class="row-between">
+            <h2 class="t-h2">Report an Issue</h2>
+            <button type="button" class="icon-btn" id="repClose">✕</button>
+          </div>
+          <div class="card-muted t-xs t-bold">${esc(q ? q.q : "General question report")}</div>
+          <div class="chips" id="repChips">
+            ${["Wrong Answer", "Typo", "Explanation Error", "Missing Option"].map((c, i) => `
+              <button type="button" class="chip ${i === 0 ? "active" : ""}" data-issue="${esc(c)}">${esc(c)}</button>
+            `).join("")}
+          </div>
+          <div class="field">
+            <label for="repNote">Optional Note</label>
+            <textarea id="repNote" class="textarea" rows="3" placeholder="Explain the error briefly..."></textarea>
+          </div>
+          <p class="t-xs">Saved offline right away — syncs to Firestore when online.</p>
+          <div class="row gap-2">
+            <button type="button" class="btn flex-1" id="repCancel">Cancel</button>
+            <button type="button" class="btn btn-primary flex-1" id="repSubmit">Send Report</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { root.innerHTML = ""; document.body.classList.remove("modal-open"); };
+    root.querySelector("#repClose").onclick = close;
+    root.querySelector("#repCancel").onclick = close;
+    root.querySelector("#repBg").onclick = (e) => { if (e.target.id === "repBg") close(); };
+    root.querySelectorAll("[data-issue]").forEach((b) => {
+      b.onclick = () => {
+        issue = b.dataset.issue;
+        root.querySelectorAll("[data-issue]").forEach((x) => x.classList.toggle("active", x === b));
+      };
+    });
+    root.querySelector("#repSubmit").onclick = async () => {
+      const entry = {
+        id: "r_" + Date.now(),
+        qId: q ? q.id : "",
+        qPreview: q ? q.q.slice(0, 64) + "..." : "General report",
+        type: issue,
+        note: root.querySelector("#repNote").value.trim(),
+        status: "Queued offline",
+        date: "Just now"
+      };
+      S.reports.unshift(entry);
+      save(); close();
+      if (FB && FB.isConfigured()) {
+        const res = await FB.submitQuestionReport(entry, S.user);
+        if (res && res.synced) {
+          entry.status = "Sent to Firestore";
+          save();
+          toast("Report sent to Firestore!");
+        } else {
+          toast("Report queued offline!");
+        }
+      } else {
+        toast("Report queued offline!");
+      }
+      if (S.screen === "profile") render();
+    };
+  }
+
+  /* ===================== SCREEN 7: FRIENDLY QUIZ ===================== */
+  function renderFriends(el) {
+    const b = S.battle;
+    if (b.stage === "setup") return renderBattleSetup(el);
+    if (b.stage === "lobby") return renderBattleLobby(el);
+    if (b.stage === "play") return renderBattlePlay(el);
+    return renderBattlePodium(el);
+  }
+
+  function renderBattleSetup(el) {
+    const b = S.battle;
+    const subjects = [...new Set(S.questions.map((q) => q.subject))];
+    const chapters = [...new Set(S.questions.map((q) => q.chapter))];
+    const scopeOpts = b.mode === "subject" ? subjects : b.mode === "chapter" ? chapters : ["Mixed All"];
+    if (!scopeOpts.includes(b.scope)) b.scope = scopeOpts[0];
+
+    el.innerHTML = `
+      <div class="screen">
+        <div class="seg-group" style="width:100%">
+          <button type="button" class="seg-btn flex-1 ${b.transport === "live" ? "active" : ""}" id="btLiveTab">Live Room (Firestore)</button>
+          <button type="button" class="seg-btn flex-1 ${b.transport === "code" ? "active" : ""}" id="btCodeTab">Offline Challenge Code</button>
+        </div>
+
+        <div class="card col">
+          <h2 class="t-h2">${b.transport === "code" ? "Join with Challenge Code" : "Join Friend's Room"}</h2>
+          <p class="t-xs">${b.transport === "code"
+            ? "Paste a PW1|... code sent via WhatsApp — zero server, zero internet!"
+            : "Enter a 6-character room code (try PW4829)."}</p>
+          <div class="row gap-2">
+            <input id="btJoinInp" class="input mono flex-1" value="${esc(b.joinInput)}" placeholder="${b.transport === "code" ? "PW1|chapter|..." : "PW4829"}" />
+            <button type="button" class="btn btn-primary" id="btJoinBtn">Join</button>
+          </div>
+        </div>
+
+        <div class="card col gap-3">
+          <h2 class="t-h2">Create Friendly Quiz</h2>
+
+          <div class="field">
+            <label>Question Selection</label>
+            <div class="seg-group" style="width:100%">
+              <button type="button" class="seg-btn flex-1 ${b.mode === "subject" ? "active" : ""}" data-bmode="subject">Subject</button>
+              <button type="button" class="seg-btn flex-1 ${b.mode === "chapter" ? "active" : ""}" data-bmode="chapter">Chapter</button>
+              <button type="button" class="seg-btn flex-1 ${b.mode === "random" ? "active" : ""}" data-bmode="random">Random</button>
+            </div>
+          </div>
+
+          ${b.mode !== "random" ? `
+            <div class="field">
+              <label for="btScope">${b.mode === "subject" ? "Choose Subject" : "Choose Chapter"}</label>
+              <select id="btScope" class="select">
+                ${scopeOpts.map((o) => `<option value="${esc(o)}" ${b.scope === o ? "selected" : ""}>${esc(o)}</option>`).join("")}
+              </select>
+            </div>
+          ` : ""}
+
+          <div class="grid-3">
+            <div class="field">
+              <label for="btCount">Questions</label>
+              <select id="btCount" class="select">
+                ${[3, 4, 5, 10].map((n) => `<option value="${n}" ${b.count === n ? "selected" : ""}>${n} Qs</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label for="btTimer">Timer / Q</label>
+              <select id="btTimer" class="select">
+                ${[15, 30, 45, 0].map((n) => `<option value="${n}" ${b.timerSec === n ? "selected" : ""}>${n ? n + "s" : "None"}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label for="btMax">Players</label>
+              <select id="btMax" class="select">
+                ${[2, 5, 10].map((n) => `<option value="${n}" ${b.maxPlayers === n ? "selected" : ""}>${n}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div class="banner banner-info">
+            <p class="t-xs"><strong>Same questions, own language:</strong> Every friend sees the exact same question order (via seed), toggled individually between EN and HI.</p>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-lg btn-full" id="btCreateBtn">
+            ${b.transport === "code" ? "Create Challenge & Play →" : "Create Room & Get Code →"}
+          </button>
+        </div>
+      </div>
+    `;
+
+    el.querySelector("#btLiveTab").onclick = () => { b.transport = "live"; save(); render(); };
+    el.querySelector("#btCodeTab").onclick = () => { b.transport = "code"; save(); render(); };
+    el.querySelectorAll("[data-bmode]").forEach((btn) => {
+      btn.onclick = () => { b.mode = btn.dataset.bmode; render(); };
+    });
+    const sc = el.querySelector("#btScope");
+    if (sc) sc.onchange = () => { b.scope = sc.value; };
+    el.querySelector("#btCount").onchange = (e) => { b.count = Number(e.target.value); };
+    el.querySelector("#btTimer").onchange = (e) => { b.timerSec = Number(e.target.value); };
+    el.querySelector("#btMax").onchange = (e) => { b.maxPlayers = Number(e.target.value); };
+    el.querySelector("#btJoinInp").oninput = (e) => { b.joinInput = e.target.value; };
+
+    el.querySelector("#btJoinBtn").onclick = async () => {
+      const raw = el.querySelector("#btJoinInp").value.trim();
+      if (raw.startsWith("PW1|")) {
+        const parsed = parseChallengeCode(raw);
+        if (!parsed) { toast("Invalid challenge code format."); return; }
+        b.transport = "code";
+        b.mode = parsed.mode;
+        b.scope = parsed.scope;
+        b.count = parsed.count;
+        b.timerSec = parsed.timerSec;
+        b.seed = parsed.seed;
+        b.roomCode = parsed.seed.slice(0, 6).toUpperCase();
+        b.qIds = ensureBattleQuestions();
+        b.players = [
+          { id: "me", name: S.user.name + " (You)", lang: S.lang.toUpperCase(), score: 0, correct: 0, timeSec: 0, answered: 0, isMe: true },
+          { id: "host", name: parsed.hostName, lang: "EN", score: parsed.hostScore * 100, correct: parsed.hostScore, timeSec: parsed.hostSec, answered: parsed.hostTotal, isMe: false }
+        ];
+        startBattlePlay();
+        toast(`Joined ${parsed.hostName}'s challenge!`);
+      } else {
+        b.transport = "live";
+        b.roomCode = (raw || "PW4829").toUpperCase();
+        b.seed = b.roomCode;
+        b.qIds = ensureBattleQuestions();
+        if (FB && FB.isConfigured()) {
+          try {
+            const meP = { id: S.user.uid || "me", name: S.user.name + " (You)", lang: S.lang.toUpperCase() };
+            const res = await FB.joinQuizRoom(b.roomCode, meP);
+            if (res.room && Array.isArray(res.room.questionRefs) && res.room.questionRefs.length) {
+              b.qIds = res.room.questionRefs;
+              b.scope = res.room.scope || b.scope;
+              b.timerSec = res.room.timerSec ?? b.timerSec;
+            }
+            FB.subscribeQuizRoom(
+              b.roomCode,
+              (room) => {
+                if (room.status === "playing" && S.battle.stage === "lobby") {
+                  startBattlePlay();
+                }
+              },
+              (list) => {
+                S.battle.players = list.map((p) => Object.assign({}, p, { isMe: p.id === (S.user.uid || "me") }));
+                if (S.screen === "friends" && (S.battle.stage === "lobby" || S.battle.stage === "play" || S.battle.stage === "podium")) render();
+              }
+            );
+          } catch (err) {
+            toast((err && err.message) || "Could not join room.");
+            return;
+          }
+        }
+        b.stage = "lobby";
+        save(); render();
+        toast(`Joined room ${b.roomCode}`);
+      }
+    };
+
+    el.querySelector("#btCreateBtn").onclick = async () => {
+      const code = "PW" + String(Math.floor(1000 + Math.random() * 8999));
+      b.roomCode = code;
+      b.seed = code;
+      b.qIds = ensureBattleQuestions();
+      const myId = (FB && FB.isConfigured() && S.user.uid) ? S.user.uid : "me";
+      const mePlayer = { id: myId, name: S.user.name + " (You)", lang: S.lang.toUpperCase(), score: 0, correct: 0, timeSec: 0, answered: 0, isMe: true };
+      b.players = [
+        mePlayer,
+        ...(b.transport === "live" && !(FB && FB.isConfigured()) ? [{ id: "p2", name: "Riya Verma", lang: "HI", score: 0, correct: 0, timeSec: 0, answered: 0, isMe: false }] : [])
+      ];
+      if (b.transport === "live" && FB && FB.isConfigured()) {
+        try {
+          await FB.createQuizRoom(code, { mode: b.mode, scope: b.scope, count: b.count, timerSec: b.timerSec, maxPlayers: b.maxPlayers, seed: b.seed, qIds: b.qIds, dataVersion: S.packVersion }, mePlayer);
+          FB.subscribeQuizRoom(
+            code,
+            () => {},
+            (list) => {
+              S.battle.players = list.map((p) => Object.assign({}, p, { isMe: p.id === myId }));
+              if (S.screen === "friends" && (S.battle.stage === "lobby" || S.battle.stage === "play" || S.battle.stage === "podium")) render();
+            }
+          );
+        } catch (err) {
+          toast((err && err.message) || "Firestore room creation failed.");
+        }
+      }
+      b.stage = "lobby";
+      save(); render();
+    };
+  }
+
+  function renderBattleLobby(el) {
+    const b = S.battle;
+    const shareMsg = `Join my Parikshawala Friendly Quiz!\nMode: ${b.mode} (${b.scope}) • ${b.qIds.length} Qs\nRoom Code: ${b.roomCode}`;
+    el.innerHTML = `
+      <div class="screen">
+        <div class="hero-card t-center">
+          <p class="hero-kicker">${b.transport === "code" ? "Offline Challenge Ready" : "Live Quiz Room (Simulated Sync)"}</p>
+          <p class="mono t-black" style="font-size:28px;letter-spacing:0.12em">${esc(b.roomCode)}</p>
+          <p class="hero-sub">${esc(b.scope)} • ${b.qIds.length} Qs • ${b.timerSec ? b.timerSec + "s/Q" : "No Timer"}</p>
+          <div class="row gap-2" style="justify-content:center">
+            <button type="button" class="hero-btn" id="lbCopyBtn">Copy Code</button>
+            <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18);border-color:rgba(255,255,255,0.3);color:#fff" id="lbInviteBtn">Share Invite</button>
+          </div>
+        </div>
+
+        <div class="card col">
+          <div class="row-between">
+            <h2 class="t-h2">Players (${b.players.length}/${b.maxPlayers})</h2>
+            <button type="button" class="btn btn-soft btn-sm" id="lbAddFriendBtn">+ Simulate Friend</button>
+          </div>
+          <div class="col">
+            ${b.players.map((p) => `
+              <div class="card-muted row-between">
+                <div class="row">
+                  <div class="avatar">${esc(p.name.slice(0, 2).toUpperCase())}</div>
+                  <div>
+                    <p class="t-h3">${esc(p.name)}</p>
+                    <p class="t-xs">${p.isMe ? "Host" : "Joined"} • Lang: ${esc(p.lang)}</p>
+                  </div>
+                </div>
+                <span class="badge badge-ok">Ready</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="row gap-2">
+          <button type="button" class="btn flex-1" id="lbLeaveBtn">Leave</button>
+          <button type="button" class="btn btn-primary btn-lg flex-1" id="lbStartBtn">Start Quiz →</button>
+        </div>
+      </div>
+    `;
+
+    el.querySelector("#lbCopyBtn").onclick = () => copyText(b.roomCode, "Room code copied!");
+    el.querySelector("#lbInviteBtn").onclick = () => { if (!FB || !FB.shareText(shareMsg, "Parikshawala Friendly Quiz")) copyText(shareMsg, "WhatsApp invite copied!"); };
+    el.querySelector("#lbAddFriendBtn").onclick = () => {
+      const names = ["Aman Kumar", "Priya Sharma", "Rohit Yadav", "Sneha Patel", "Vikram Singh"];
+      if (b.players.length >= b.maxPlayers) { toast("Room is full!"); return; }
+      const n = names[(b.players.length - 1) % names.length];
+      b.players.push({ id: "p_" + Date.now(), name: n, lang: b.players.length % 2 ? "HI" : "EN", score: 0, correct: 0, timeSec: 0, answered: 0, isMe: false });
+      save(); render();
+    };
+    el.querySelector("#lbLeaveBtn").onclick = () => { b.stage = "setup"; save(); render(); };
+    el.querySelector("#lbStartBtn").onclick = () => {
+      if (b.transport === "live" && FB && FB.isConfigured()) {
+        FB.startQuizRoom(b.roomCode).catch(() => {});
+      }
+      startBattlePlay();
+    };
+  }
+
+  function startBattlePlay() {
+    const b = S.battle;
+    b.idx = 0;
+    b.picks = {};
+    b.timeLeft = b.timerSec || 0;
+    b.players.forEach((p) => {
+      if (p.isMe || b.transport === "live") {
+        p.score = 0; p.correct = 0; p.timeSec = 0; p.answered = 0;
+      }
+    });
+    b.stage = "play";
+    save(); render();
+  }
+
+  function renderBattlePlay(el) {
+    const b = S.battle;
+    const qObj = getQ(b.qIds[b.idx]);
+    if (!qObj) { b.stage = "podium"; render(); return; }
+    const q = qView(qObj);
+    const pick = b.picks[b.idx];
+    const sorted = b.players.slice().sort((a, c) => c.score - a.score || a.timeSec - c.timeSec);
+    const timerPct = b.timerSec ? Math.round((b.timeLeft / b.timerSec) * 100) : 100;
+
+    el.innerHTML = `
+      <div class="screen">
+        <div class="lb-strip">
+          ${sorted.map((p, i) => `
+            <div class="lb-pill ${p.isMe ? "me" : ""}">
+              <strong>#${i + 1}</strong>
+              <span>${esc(p.name.split(" ")[0])}</span>
+              <span class="t-pri t-bold">${p.score}</span>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="card-lg col gap-3">
+          <div class="row-between">
+            <span class="badge badge-pri">Q ${b.idx + 1} / ${b.qIds.length}</span>
+            ${b.timerSec ? `<span class="badge ${b.timeLeft <= 8 ? "badge-err" : "badge-warn"} mono" id="btTimerTxt">${b.timeLeft}s</span>` : `<span class="badge">Untimed</span>`}
+          </div>
+          ${b.timerSec ? `<div class="progress ${b.timeLeft <= 8 ? "progress-err" : ""}"><div id="btTimerBar" style="width:${timerPct}%"></div></div>` : ""}
+
+          <h1 class="q-text">${esc(q.q)}</h1>
+
+          <div class="col">
+            ${q.options.map((opt) => {
+              let cls = "";
+              if (pick) {
+                if (opt.key === q.ans) cls = "correct";
+                else if (opt.key === pick) cls = "wrong";
+              }
+              return `
+                <button type="button" class="option-btn ${cls}" data-bpick="${opt.key}" ${pick ? "disabled" : ""}>
+                  <span class="option-key">${opt.key}</span>
+                  <span class="opt-text flex-1">${esc(opt.text)}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+
+          ${pick && q.e ? `<div class="banner banner-info"><p class="t-xs">${esc(q.e)}</p></div>` : ""}
+        </div>
+
+        <div class="row gap-2">
+          <button type="button" class="btn" id="btQuitBtn">Exit</button>
+          <button type="button" class="btn btn-primary flex-1" id="btNextBtn" ${!pick ? "disabled" : ""}>
+            ${b.idx < b.qIds.length - 1 ? "Next Question →" : "Finish & See Podium →"}
+          </button>
+        </div>
+      </div>
+    `;
+
+    if (b.timerSec && !pick) {
+      battleTimer = setInterval(() => {
+        if (document.hidden) return;
+        b.timeLeft--;
+        const tEl = document.getElementById("btTimerTxt");
+        const barEl = document.getElementById("btTimerBar");
+        if (tEl) tEl.textContent = Math.max(0, b.timeLeft) + "s";
+        if (barEl) barEl.style.width = Math.max(0, Math.round((b.timeLeft / b.timerSec) * 100)) + "%";
+        if (b.timeLeft <= 0) {
+          clearInterval(battleTimer);
+          battleTimer = null;
+          recordBattlePick("__TIMEOUT__", q);
+        }
+      }, 1000);
+    }
+
+    el.querySelectorAll("[data-bpick]").forEach((btn) => {
+      btn.onclick = () => recordBattlePick(btn.dataset.bpick, q);
+    });
+    el.querySelector("#btQuitBtn").onclick = () => { stopTimers(); b.stage = "setup"; save(); render(); };
+    el.querySelector("#btNextBtn").onclick = () => {
+      if (b.idx < b.qIds.length - 1) {
+        b.idx++;
+        b.timeLeft = b.timerSec || 0;
+        save(); render();
+      } else {
+        stopTimers();
+        const me = b.players.find((p) => p.isMe);
+        if (me) {
+          b.challengeCode = buildChallengeCode(me.correct, b.qIds.length, me.timeSec);
+          b.myResultCode = buildResultCode(me);
+        }
+        b.stage = "podium";
+        save(); render();
+      }
+    };
+  }
+
+  function recordBattlePick(choice, q) {
+    stopTimers();
+    const b = S.battle;
+    b.picks[b.idx] = choice;
+    const spent = b.timerSec ? Math.max(2, b.timerSec - b.timeLeft) : 9;
+    const me = b.players.find((p) => p.isMe);
+    if (me) {
+      me.answered++;
+      me.timeSec += spent;
+      if (choice === q.ans) {
+        me.correct++;
+        me.score += 100 + Math.max(0, (b.timerSec || 20) - spent) * 2;
+      }
+    }
+    // Sync live score to Firestore when configured; otherwise simulate friends in demo mode
+    if (b.transport === "live" && FB && FB.isConfigured() && me) {
+      FB.updateMyPlayerScore(b.roomCode, me).catch(() => {});
+    } else if (b.transport === "live") {
+      b.players.forEach((p, idx) => {
+        if (p.isMe) return;
+        const okChance = (idx % 2 === 0) ? 0.72 : 0.65;
+        const simOk = Math.random() < okChance;
+        const simSec = 5 + Math.floor(Math.random() * 14);
+        p.answered++;
+        p.timeSec += simSec;
+        if (simOk) {
+          p.correct++;
+          p.score += 100 + Math.max(0, (b.timerSec || 20) - simSec) * 2;
+        }
+      });
+    }
+    save(); render();
+  }
+
+  function renderBattlePodium(el) {
+    const b = S.battle;
+    const ranked = b.players.slice().sort((a, c) => c.score - a.score || a.timeSec - c.timeSec);
+    const top = [ranked[1] || null, ranked[0] || null, ranked[2] || null];
+    const me = b.players.find((p) => p.isMe) || ranked[0];
+    const cCode = b.challengeCode || buildChallengeCode(me ? me.correct : 0, b.qIds.length, me ? me.timeSec : 0);
+    const rCode = b.myResultCode || buildResultCode(me || { name: S.user.name, score: 0, correct: 0, timeSec: 0 });
+
+    el.innerHTML = `
+      <div class="screen">
+        <div class="card-lg col gap-3">
+          <div class="t-center">
+            <h1 class="t-h1">Friendly Quiz Standings</h1>
+            <p class="t-xs">Room ${esc(b.roomCode)} • ${esc(b.scope)} • ${b.qIds.length} Qs</p>
+          </div>
+
+          <div class="podium-wrap">
+            ${top.map((p, slot) => {
+              const rank = slot === 1 ? 1 : slot === 0 ? 2 : 3;
+              if (!p) return `<div></div>`;
+              return `
+                <div class="podium-col">
+                  <span class="t-xs t-bold truncate" style="max-width:92px">${esc(p.name.split(" ")[0])}</span>
+                  <div class="podium-block podium-${rank}">
+                    <span style="font-size:16px">#${rank}</span>
+                    <span style="font-size:11px;opacity:0.9">${p.score} pts</span>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          <div class="col">
+            ${ranked.map((p, i) => `
+              <div class="card-muted row-between">
+                <div class="row">
+                  <span class="badge ${i === 0 ? "badge-warn" : ""}">#${i + 1}</span>
+                  <div>
+                    <p class="t-h3">${esc(p.name)}</p>
+                    <p class="t-xs">${p.correct}/${b.qIds.length} correct • ${p.timeSec}s total</p>
+                  </div>
+                </div>
+                <span class="t-sm t-black t-pri">${p.score} pts</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <!-- Real Working Offline Challenge Code Sharing -->
+        <div class="card col">
+          <h2 class="t-h2">Offline Challenge Code (Zero Server)</h2>
+          <p class="t-xs">Send this code on WhatsApp so friends play the exact same questions offline:</p>
+          <div class="code-box">${esc(cCode)}</div>
+          <div class="row gap-2">
+            <button type="button" class="btn btn-primary btn-sm flex-1" id="copyChalBtn">Copy Challenge</button>
+            <button type="button" class="btn btn-soft btn-sm flex-1" id="copyResCodeBtn">Copy My Result</button>
+          </div>
+          <div class="row gap-2 mt-1">
+            <input id="impResInp" class="input mono flex-1" placeholder="Paste PWR1|... result code" />
+            <button type="button" class="btn btn-sm" id="impResBtn">Add</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <button type="button" class="btn" id="btNewRoomBtn">New Quiz</button>
+          <button type="button" class="btn btn-primary" id="btRematchBtn">Rematch ↻</button>
+        </div>
+      </div>
+    `;
+
+    el.querySelector("#copyChalBtn").onclick = () => copyText(cCode, "Challenge code copied!");
+    el.querySelector("#copyResCodeBtn").onclick = () => copyText(rCode, "Result code copied!");
+    el.querySelector("#impResBtn").onclick = () => {
+      const parsed = parseResultCode(el.querySelector("#impResInp").value);
+      if (!parsed) { toast("Paste a valid PWR1|... result code."); return; }
+      b.players.push({
+        id: "imp_" + Date.now(),
+        name: parsed.name,
+        lang: "EN",
+        score: parsed.score,
+        correct: parsed.correct,
+        timeSec: parsed.timeSec,
+        answered: parsed.total,
+        isMe: false
+      });
+      save(); render(); toast(`Added ${parsed.name}'s score to podium!`);
+    };
+    el.querySelector("#btNewRoomBtn").onclick = () => { b.stage = "setup"; save(); render(); };
+    el.querySelector("#btRematchBtn").onclick = startBattlePlay;
+  }
+
+  /* Main Render */
+  function render() {
+    applyThemeAndFont();
+    renderChrome();
+    const el = document.getElementById("appMain");
+    if (!el) return;
+    if (S.screen === "login") renderLogin(el);
+    else if (S.screen === "settings") renderSettings(el);
+    else if (S.screen === "home") renderHome(el);
+    else if (S.screen === "quiz") renderQuiz(el);
+    else if (S.screen === "results") renderResults(el);
+    else if (S.screen === "bookmarks") renderBookmarks(el);
+    else if (S.screen === "history") renderHistory(el);
+    else if (S.screen === "profile") renderProfile(el);
+    else if (S.screen === "updates") renderUpdates(el);
+    else if (S.screen === "friends") renderFriends(el);
+    else renderHome(el);
+  }
+
+  /* Wire Preview Strip Controls */
+  function wirePreviewBar() {
+    document.querySelectorAll("[data-jump]").forEach((btn) => {
+      btn.onclick = () => {
+        const target = btn.dataset.jump;
+        if (target === "empty") {
+          S.hasData = false;
+          go("home", { allowHome: true });
+        } else if (target === "home") {
+          S.hasData = true;
+          S.folderPath = [];
+          go("home");
+        } else if (target === "friends") {
+          S.battle.stage = "setup";
+          go("friends");
+        } else if (target === "login") {
+          S.loginState = "signin";
+          go("login");
+        } else {
+          go(target);
+        }
+      };
+    });
+
+    const ft = document.getElementById("frameToggleBtn");
+    if (ft) ft.onclick = () => { S.wideFrame = !S.wideFrame; applyThemeAndFont(); save(); };
+
+    const bar = document.getElementById("reviewBar");
+    const hideBtn = document.getElementById("hideBarBtn");
+    const showBtn = document.getElementById("showBarBtn");
+    if (hideBtn && showBtn && bar) {
+      hideBtn.onclick = () => { bar.classList.add("hidden"); showBtn.classList.remove("hidden"); };
+      showBtn.onclick = () => { bar.classList.remove("hidden"); showBtn.classList.add("hidden"); };
+    }
+  }
+
+  /* Auto-load adjacent questions.csv if served via HTTP (optional Drive pack upgrade) */
+  function tryAutoLoadCsv() {
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      fetch("questions.csv")
+        .then((r) => (r.ok ? r.text() : null))
+        .then((csvText) => {
+          if (!csvText || S.importedCount > 0) return;
+          const { items } = D.rowsToQuestions(csvText, "questions.csv");
+          if (items.length) {
+            const seen = new Set(S.questions.map((q) => q.en.q.toLowerCase()));
+            let added = 0;
+            items.forEach((it) => {
+              if (!seen.has(it.en.q.toLowerCase())) {
+                S.questions.push(it);
+                added++;
+              }
+            });
+            if (added > 0) {
+              S.importedCount += added;
+              save();
+              render();
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  wirePreviewBar();
+  render();
+  tryAutoLoadCsv();
+})();

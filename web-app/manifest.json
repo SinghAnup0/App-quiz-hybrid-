@@ -1,0 +1,16 @@
+{
+  "appName": "Parikshawala",
+  "version": "1.0.3",
+  "entry": "index.html",
+  "uiBundle": "ui.zip",
+  "uiUrl": "https://raw.githubusercontent.com/SinghAnup0/App-quiz-hybrid-/main/ui.zip",
+  "questionsFile": "questions.csv",
+  "questionsUrl": "https://raw.githubusercontent.com/SinghAnup0/App-quiz-hybrid-/main/questions.csv",
+  "driveFallbackFolderId": "1KeAxFkej1x2BGQL9nyKLN9GFEdMks9V7",
+  "driveManifestUrl": "",
+  "updatedAt": "2026-12-25",
+  "contentHash": "f034a41cd68db69b5287c5a2b0f8b1950f73b3b1207a4b2a7cacafee1173feb3",
+  "notes": "Unified web app linking Screens 1-7 with offline Excel (.xlsx/.xlsm/.xls-xml/.csv/.tsv) import and Friendly Quiz Challenge Codes.",
+  "sha256": "890e7e980f2cc98bf79708b68414856eef494f6d2aaf38630a237974e6ec6aff",
+  "sizeBytes": 57329
+}

@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isApproved() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/authorized_users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/authorized_users/$(request.auth.uid)).data.approved == true
+        && get(/databases/$(database)/documents/authorized_users/$(request.auth.uid)).data.disabled != true;
+    }
+
+    // Users can create their own initial pending request (approved: false) and read their own doc.
+    // Only Firebase Console / Admin SDK can flip approved: true or reset deviceId.
+    match /authorized_users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.approved == false
+        && request.resource.data.disabled == false;
+      allow update, delete: if false;
+    }
+
+    // Question error reports — approved users can submit reports; admins manage via Console.
+    match /question_reports/{reportId} {
+      allow create: if isApproved() && request.resource.data.uid == request.auth.uid;
+      allow read: if isApproved() && resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Real-time Friendly Quiz rooms (Spark free plan — zero custom server).
+    match /quiz_rooms/{roomCode} {
+      allow read: if isApproved();
+      allow create: if isApproved() && request.resource.data.hostUid == request.auth.uid;
+      allow update: if isApproved() && resource.data.hostUid == request.auth.uid;
+      allow delete: if isApproved() && resource.data.hostUid == request.auth.uid;
+
+      // Each player may only write to their own score document.
+      match /players/{playerId} {
+        allow read: if isApproved();
+        allow create, update: if isApproved() && request.auth.uid == playerId;
+        allow delete: if isApproved() && request.auth.uid == playerId;
+      }
+    }
+
+    // Public/app-wide notices managed by admin in Firebase Console.
+    match /announcements/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+  }
+}

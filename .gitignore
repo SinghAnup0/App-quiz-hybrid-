@@ -1,0 +1,17 @@
+# Android / Gradle build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Python / OS / Editor junk
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

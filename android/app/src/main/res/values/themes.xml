@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Parikshawala" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/pw_primary</item>
+        <item name="colorPrimaryDark">@color/pw_primary_dark</item>
+        <item name="android:windowBackground">@color/pw_bg</item>
+        <item name="android:statusBarColor">@color/pw_primary_dark</item>
+    </style>
+</resources>
