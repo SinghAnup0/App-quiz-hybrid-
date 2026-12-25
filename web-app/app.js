@@ -4,6 +4,8 @@
 
   const D = window.PW_DATA;
   const FB = window.PW_FIREBASE || null;
+  const API = window.PW_API || null;
+  const STORE = window.PW_STORE || null;
   const CFG = window.PW_CONFIG || {};
   const STORE_KEY = "pw_prod_v1";
 
@@ -66,14 +68,14 @@
       homeSearch: "",
       homeFilter: "all",
       homeLayout: "grid",
-      sources: JSON.parse(JSON.stringify(D.DEFAULT_SOURCES)),
-      questions: JSON.parse(JSON.stringify(D.SEED_QUESTIONS)),
+      sources: [{ id: "vercel_api", name: "Parikshawala Live API", type: "api", url: (CFG.dataApi && CFG.dataApi.baseUrl) || "https://git-hub-public-mc-qwithsecure.vercel.app/api/get-data", hasKey: false, lang: "both", role: "primary", enabled: true, status: "synced", lastSync: "Live", itemsLabel: "EN + HI" }],
+      questions: [],
       importedCount: 0,
-      bookmarks: D.DEFAULT_BOOKMARKS.slice(),
+      bookmarks: [],
       bmSubject: "All",
       bmSearch: "",
       bmRevealed: {},
-      history: JSON.parse(JSON.stringify(D.DEFAULT_HISTORY)),
+      history: [],
       reports: [],
       activeQuiz: null,
       lastResult: null,
@@ -127,9 +129,20 @@
 
   const FONT_SCALES = [0.9, 1.0, 1.12, 1.25];
 
+  const SET_SIZE = (CFG.dataApi && Number(CFG.dataApi.setSize)) || 50;
+  let _qMap = new Map();
+  let _homeNav = []; // [{ kind: "dir"|"file"|"imported"|"imp_sub", id, name }]
+  let _homeCache = { key: "", loading: false, error: "", folders: [], files: [], chapters: [], cachedSet: new Set(), fromCache: false, apiVersion: "" };
+
+  function indexQuestions(list) {
+    if (!Array.isArray(list)) return;
+    list.forEach((q) => { if (q && q.id) _qMap.set(q.id, q); });
+  }
+
   function save() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(S));
+      const slim = Object.assign({}, S, { questions: [] });
+      localStorage.setItem(STORE_KEY, JSON.stringify(slim));
     } catch (_) {}
   }
 
@@ -143,7 +156,55 @@
   }
 
   function getQ(id) {
-    return S.questions.find((q) => q.id === id) || null;
+    return _qMap.get(id) || S.questions.find((q) => q.id === id) || null;
+  }
+
+  async function persistQSnap(q) {
+    if (!STORE || !q || !q.id) return;
+    const snaps = (await STORE.get("qsnaps")) || {};
+    snaps[q.id] = q;
+    await STORE.set("qsnaps", snaps);
+  }
+
+  async function persistImportedQuestions() {
+    if (!STORE) return;
+    const imported = S.questions.filter((q) => q.folderId === "imported");
+    await STORE.set("imported:questions", imported);
+  }
+
+  async function hydrateOfflineStore() {
+    if (!STORE) return;
+    const snaps = await STORE.get("qsnaps");
+    if (snaps && typeof snaps === "object") {
+      Object.values(snaps).forEach((q) => { if (q && q.id) _qMap.set(q.id, q); });
+    }
+    const imported = await STORE.get("imported:questions");
+    if (Array.isArray(imported) && imported.length) {
+      S.questions = imported;
+      S.importedCount = imported.length;
+      indexQuestions(imported);
+    }
+    // Restore activeQuiz / lastResult questions from cached chapter packs if needed
+    const needed = new Set();
+    if (S.activeQuiz && Array.isArray(S.activeQuiz.qIds)) S.activeQuiz.qIds.forEach((id) => needed.add(id));
+    if (S.lastResult && Array.isArray(S.lastResult.qIds)) S.lastResult.qIds.forEach((id) => needed.add(id));
+    if (needed.size) {
+      const missing = Array.from(needed).some((id) => !_qMap.has(id));
+      if (missing) {
+        const qsKeys = await STORE.keys("qs:");
+        for (const k of qsKeys) {
+          const p = await STORE.get(k);
+          if (p && Array.isArray(p.items)) indexQuestions(p.items);
+        }
+      }
+    }
+    if (API) {
+      _homeCache.cachedSet = await API.getCachedChapterKeys();
+      API.fetchVersion().then((v) => {
+        if (v) { _homeCache.apiVersion = v; S.packVersion = v; }
+      }).catch(() => {});
+    }
+    if (S.screen === "home" && isSessionValid()) loadCurrentHomeView(false);
   }
 
   function qView(q) {
@@ -310,18 +371,23 @@
     toast(S.lang === "hi" ? `स्कोर: ${score}/${total} (${pct}%)` : `Score saved: ${score}/${total} (${pct}%)`);
   }
 
+  function allAvailableQuestions() {
+    return _qMap.size ? Array.from(_qMap.values()) : S.questions;
+  }
+
   function ensureBattleQuestions() {
     const b = S.battle;
+    const all = allAvailableQuestions();
     let pool = [];
     if (b.mode === "subject") {
-      pool = S.questions.filter((q) => q.subject === b.scope);
+      pool = all.filter((q) => q.subject === b.scope);
     } else if (b.mode === "chapter") {
-      pool = S.questions.filter((q) => q.chapter === b.scope);
+      pool = all.filter((q) => q.chapter === b.scope);
     } else {
-      pool = S.questions.slice();
+      pool = all.slice();
     }
     if (pool.length < b.count) {
-      const rest = S.questions.filter((q) => !pool.some((p) => p.id === q.id));
+      const rest = all.filter((q) => !pool.some((p) => p.id === q.id));
       pool = pool.concat(rest);
     }
     const ordered = D.seededShuffle(pool, b.seed || b.roomCode || "PW");
@@ -442,8 +508,8 @@
 
     hdr.querySelector("#fontDecBtn").onclick = () => { S.fontScaleIdx = Math.max(0, S.fontScaleIdx - 1); applyThemeAndFont(); save(); };
     hdr.querySelector("#fontIncBtn").onclick = () => { S.fontScaleIdx = Math.min(FONT_SCALES.length - 1, S.fontScaleIdx + 1); applyThemeAndFont(); save(); };
-    hdr.querySelector("#langEnBtn").onclick = () => { S.lang = "en"; save(); render(); };
-    hdr.querySelector("#langHiBtn").onclick = () => { S.lang = "hi"; save(); render(); };
+    hdr.querySelector("#langEnBtn").onclick = () => { if (S.lang !== "en") { S.lang = "en"; _homeNav = []; _homeCache.key = ""; save(); render(); if (S.screen === "home" && isSessionValid()) loadCurrentHomeView(false); } };
+    hdr.querySelector("#langHiBtn").onclick = () => { if (S.lang !== "hi") { S.lang = "hi"; _homeNav = []; _homeCache.key = ""; save(); render(); if (S.screen === "home" && isSessionValid()) loadCurrentHomeView(false); } };
     hdr.querySelector("#themeBtn").onclick = () => { S.theme = S.theme === "dark" ? "light" : "dark"; applyThemeAndFont(); save(); renderChrome(); };
     const backBtn = hdr.querySelector("#hdrBackBtn");
     if (backBtn) backBtn.onclick = () => {
@@ -771,7 +837,7 @@
         <div class="card row-between">
           <div class="col-sm">
             <h2 class="t-h2">Question Sources</h2>
-            <p class="t-xs">${activeCount} of ${S.sources.length} active • ${S.questions.length} MCQs loaded</p>
+            <p class="t-xs">${activeCount} of ${S.sources.length} active • ${_qMap.size} MCQs cached</p>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="addSourceBtn">${esc(t("addSource"))}</button>
         </div>
@@ -828,14 +894,18 @@
 
         <div class="card col">
           <h2 class="t-h2">Sync & Offline Storage</h2>
-          <div class="grid-2">
+          <div class="grid-3">
             <div class="stat-box">
-              <div class="stat-val t-pri">${S.questions.length}</div>
-              <div class="stat-label">Cached MCQs</div>
+              <div class="stat-val t-pri">${_homeCache.cachedSet ? _homeCache.cachedSet.size : 0}</div>
+              <div class="stat-label">Cached Chapters</div>
             </div>
             <div class="stat-box">
-              <div class="stat-val t-ok">v${esc(S.packVersion)}</div>
-              <div class="stat-label">UI Pack Version</div>
+              <div class="stat-val">${_qMap.size}</div>
+              <div class="stat-label">Loaded MCQs</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val t-ok">v${esc(_homeCache.apiVersion || S.packVersion)}</div>
+              <div class="stat-label">API Version</div>
             </div>
           </div>
           <div class="grid-2">
@@ -877,14 +947,16 @@
     el.querySelector("#syncAllBtn").onclick = () => {
       S.hasData = true;
       S.sources.forEach((s) => { if (s.enabled) { s.status = "synced"; s.lastSync = "Synced just now"; } });
-      save(); render(); toast(`Synced ${S.questions.length} MCQs offline!`);
+      save(); render(); toast(`Synced ${_qMap.size} MCQs offline!`);
     };
     el.querySelector("#testAllBtn").onclick = () => toast("Tested all enabled links!");
-    el.querySelector("#clearCacheBtn").onclick = () => {
-      S.hasData = false;
+    el.querySelector("#clearCacheBtn").onclick = async () => {
+      if (API) await API.clearCache();
+      _homeCache = { key: "", loading: false, error: "", folders: [], files: [], chapters: [], cachedSet: new Set(), fromCache: false, apiVersion: _homeCache.apiVersion };
+      _homeNav = [];
       save();
-      go("home", { allowHome: true });
-      toast("Cache cleared — showing No Data state");
+      toast("Offline API cache cleared!");
+      render();
     };
     el.querySelector("#questionFileInput").onchange = async (e) => {
       const file = e.target.files && e.target.files[0];
@@ -903,7 +975,8 @@
       S.questions = S.questions.filter((q) => q.folderId !== "imported");
       S.importedCount = 0;
       S.sources = S.sources.filter((s) => s.role !== "imported-file");
-      if (S.folderPath[0] === "imported") S.folderPath = [];
+      if (STORE) STORE.del("imported:questions");
+      if (_homeNav[0] && _homeNav[0].kind === "imported") _homeNav = [];
       save(); render(); toast("Imported Excel/CSV questions cleared");
     };
     el.querySelector("#loadRepoCsvBtn").onclick = () => {
@@ -1054,11 +1127,13 @@
         });
       }
 
+      indexQuestions(S.questions);
       S.importedCount = S.questions.filter((q) => q.folderId === "imported").length;
       S.hasData = true;
+      persistImportedQuestions();
       save();
       close();
-      S.folderPath = ["imported"];
+      _homeNav = [{ kind: "imported", id: "imported", name: "Imported Excel / CSV" }];
       go("home");
       toast(`Imported ${added} new MCQs${skipped ? ` (${skipped} skipped)` : ""}${added === 0 && chosen.length ? " — duplicates skipped" : ""}`);
     };
@@ -1162,217 +1237,340 @@
     };
   }
 
-  /* ===================== SCREEN 3: HOME / FOLDERS ===================== */
-  function getFolderList() {
-    const folders = D.DEFAULT_FOLDERS.slice();
-    const imported = S.questions.filter((q) => q.folderId === "imported");
-    if (imported.length) {
-      const bySub = {};
-      imported.forEach((q) => {
-        (bySub[q.subject] = bySub[q.subject] || []).push(q);
-      });
-      const files = Object.keys(bySub).map((sub) => {
-        const byChap = {};
-        bySub[sub].forEach((q) => {
-          (byChap[q.chapter] = byChap[q.chapter] || []).push(q);
-        });
-        return {
-          id: "imp_" + sub.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
-          name: { en: sub, hi: sub },
-          source: "CSV",
-          offline: true,
-          chapters: Object.keys(byChap).map((ch) => ({
-            id: "imp_ch_" + ch.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
-            name: { en: ch, hi: ch },
-            offline: true,
-            acc: 0,
-            done: 0,
-            explicitIds: byChap[ch].map((x) => x.id)
-          }))
-        };
-      });
-      folders.unshift({
-        id: "imported",
-        name: { en: "Imported Excel / CSV", hi: "आयातित Excel / CSV" },
-        sub: { en: `${imported.length} custom questions`, hi: `${imported.length} कस्टम प्रश्न` },
-        source: "File",
-        offline: true,
-        files
-      });
+  /* ===================== SCREEN 3: HOME (LIVE API + INDEXEDDB + EXCEL) ===================== */
+  function currentHomeKey() {
+    const top = _homeNav[_homeNav.length - 1];
+    if (!top) return `dir:${API ? API.rootPathForLang(S.lang) : "root"}`;
+    if (top.kind === "dir") return `dir:${top.id}`;
+    if (top.kind === "file") return `file:${top.id}`;
+    return `imp:${top.id}`;
+  }
+
+  async function loadCurrentHomeView(forceRefresh) {
+    if (!API) return;
+    const top = _homeNav[_homeNav.length - 1];
+    if (top && (top.kind === "imported" || top.kind === "imp_sub")) {
+      render();
+      return;
     }
-    return folders;
+    const key = currentHomeKey();
+    _homeCache.key = key;
+    _homeCache.loading = true;
+    _homeCache.error = "";
+    render();
+
+    try {
+      _homeCache.cachedSet = await API.getCachedChapterKeys();
+      if (!top || top.kind === "dir") {
+        const path = top ? top.id : API.rootPathForLang(S.lang);
+        const res = await API.exploreFolder(path, S.lang, S.user.email, !!forceRefresh);
+        if (currentHomeKey() !== key) return;
+        _homeCache.folders = res.folders || [];
+        _homeCache.files = res.files || [];
+        _homeCache.chapters = [];
+        _homeCache.fromCache = !!res.fromCache;
+      } else if (top.kind === "file") {
+        const res = await API.getChapters(top.id, S.lang, S.user.email, !!forceRefresh);
+        if (currentHomeKey() !== key) return;
+        _homeCache.chapters = res.chapters || [];
+        _homeCache.folders = [];
+        _homeCache.files = [];
+        _homeCache.fromCache = !!res.fromCache;
+      }
+      _homeCache.loading = false;
+      _homeCache.error = "";
+    } catch (err) {
+      if (currentHomeKey() !== key) return;
+      _homeCache.loading = false;
+      _homeCache.error = (err && err.message) || "Failed to load data from API.";
+    }
+    if (S.screen === "home") render();
+  }
+
+  function openSetPickerModal(title, subject, items, mode) {
+    if (!items || !items.length) {
+      toast("No valid questions found in this chapter.");
+      return;
+    }
+    if (items.length <= SET_SIZE) {
+      indexQuestions(items);
+      startQuiz(title, subject, items.map((x) => x.id), mode);
+      return;
+    }
+    const setCount = Math.ceil(items.length / SET_SIZE);
+    const root = document.getElementById("modalRoot");
+    document.body.classList.add("modal-open");
+    root.innerHTML = `
+      <div class="modal-backdrop" id="setBg">
+        <div class="modal-card">
+          <div class="row-between">
+            <div class="min-w-0">
+              <h2 class="t-h2 truncate">${esc(title)}</h2>
+              <p class="t-xs">${items.length} MCQs • Choose a set (${mode === "exam" ? "Exam" : "Practice"})</p>
+            </div>
+            <button type="button" class="icon-btn" id="setClose">✕</button>
+          </div>
+          <div class="col-sm">
+            ${Array.from({ length: setCount }, (_, i) => {
+              const start = i * SET_SIZE;
+              const end = Math.min(items.length, start + SET_SIZE);
+              return `<button type="button" class="btn btn-full" data-set-idx="${i}">Set ${i + 1} &nbsp;•&nbsp; Q${start + 1}–${end} (${end - start} Qs)</button>`;
+            }).join("")}
+            <button type="button" class="btn btn-primary btn-full mt-1" id="setAllBtn">All Questions (${items.length} Qs)</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { root.innerHTML = ""; document.body.classList.remove("modal-open"); };
+    root.querySelector("#setClose").onclick = close;
+    root.querySelector("#setBg").onclick = (e) => { if (e.target.id === "setBg") close(); };
+    root.querySelectorAll("[data-set-idx]").forEach((b) => {
+      b.onclick = () => {
+        const i = Number(b.dataset.setIdx);
+        const slice = items.slice(i * SET_SIZE, (i + 1) * SET_SIZE);
+        indexQuestions(slice);
+        close();
+        startQuiz(`${title} • Set ${i + 1}`, subject, slice.map((x) => x.id), mode);
+      };
+    });
+    root.querySelector("#setAllBtn").onclick = () => {
+      indexQuestions(items);
+      close();
+      startQuiz(title, subject, items.map((x) => x.id), mode);
+    };
+  }
+
+  async function launchApiChapter(fileId, chapterIndex1Based, chapterName, subjectName, mode) {
+    let lastPct = -1;
+    toast(S.lang === "hi" ? "प्रश्न लोड हो रहे हैं..." : "Loading chapter...");
+    try {
+      const res = await API.getQuestions(
+        fileId,
+        chapterIndex1Based,
+        chapterName,
+        subjectName,
+        S.lang,
+        S.user.email,
+        false,
+        (loaded, total) => {
+          if (!total) return;
+          const pct = Math.min(100, Math.round((loaded / total) * 100));
+          if (pct - lastPct >= 25 || loaded === total) {
+            lastPct = pct;
+            toast(S.lang === "hi" ? `लोड हो रहा है: ${loaded}/${total}` : `Downloading: ${loaded}/${total} (${pct}%)`);
+          }
+        }
+      );
+      if (!res.items.length) {
+        toast(S.lang === "hi" ? "इस अध्याय में कोई मान्य प्रश्न नहीं मिला।" : "No valid questions found in this chapter.");
+        return;
+      }
+      if (res.complete !== false) _homeCache.cachedSet.add(`qs:${fileId}:${chapterIndex1Based}`);
+      indexQuestions(res.items);
+      openSetPickerModal(chapterName, subjectName, res.items, mode);
+    } catch (err) {
+      toast((err && err.message) || "Could not load chapter questions.");
+    }
   }
 
   function renderHome(el) {
-    if (!S.hasData) {
-      el.innerHTML = `
-        <div class="screen">
-          <div class="card-lg t-center col gap-3" style="padding:30px 18px">
-            <div class="icon-box-lg">${SVG.cloudOff}</div>
-            <h1 class="t-h1">${esc(t("noDataTitle"))}</h1>
-            <p class="t-xs">${esc(t("noDataSub"))}</p>
-            <button type="button" class="btn btn-primary btn-lg btn-full" id="dlFirstPackBtn">↓ Download Starter Pack</button>
-            <button type="button" class="btn btn-full" id="cfgLinksBtn">Configure Drive / API Links</button>
-            <button type="button" class="btn btn-soft btn-full" id="quickCsvHomeBtn">Import Excel (.xlsx) / CSV File</button>
-          </div>
-        </div>
-      `;
-      el.querySelector("#dlFirstPackBtn").onclick = () => {
-        S.hasData = true;
-        S.sources.forEach((s) => { s.status = "synced"; s.lastSync = "Downloaded just now"; });
-        save(); render(); toast("Offline pack downloaded!");
-      };
-      el.querySelector("#cfgLinksBtn").onclick = () => go("settings");
-      el.querySelector("#quickCsvHomeBtn").onclick = () => go("settings");
-      return;
+    const top = _homeNav[_homeNav.length - 1] || null;
+    const isRoot = !top;
+    const key = currentHomeKey();
+    const isImportedView = top && (top.kind === "imported" || top.kind === "imp_sub");
+
+    if (!isImportedView && _homeCache.key !== key && !_homeCache.loading) {
+      // Trigger async load from Vercel API / IndexedDB cache
+      setTimeout(() => loadCurrentHomeView(false), 0);
     }
 
-    const folders = getFolderList();
-    const depth = S.folderPath.length;
-    const curFolder = depth >= 1 ? folders.find((f) => f.id === S.folderPath[0]) : null;
-    const curFile = depth >= 2 && curFolder ? curFolder.files.find((f) => f.id === S.folderPath[1]) : null;
+    const imported = S.questions.filter((q) => q.folderId === "imported");
     const q = S.homeSearch.trim().toLowerCase();
+    const cachedCount = _homeCache.cachedSet ? _homeCache.cachedSet.size : 0;
 
     let listHtml = "";
-    if (!curFolder) {
-      const items = folders.filter((f) => {
-        if (S.homeFilter === "offline" && !f.offline) return false;
-        if (S.homeFilter === "drive" && f.source !== "Drive") return false;
-        if (S.homeFilter === "api" && f.source !== "API") return false;
-        if (q && !txt(f.name).toLowerCase().includes(q) && !txt(f.sub).toLowerCase().includes(q)) return false;
-        return true;
-      });
+    if (!isImportedView && _homeCache.loading) {
       listHtml = `
-        <div class="${S.homeLayout === "grid" ? "grid-2 folder-grid" : "col folder-list"}">
-          ${items.map((f) => {
-            const count = S.questions.filter((x) => x.folderId === f.id).length || (f.files.reduce((a, fl) => a + fl.chapters.length, 0) * 10);
-            return `
-              <button type="button" class="folder-card" data-open-folder="${esc(f.id)}">
-                <div class="row-between" style="width:100%">
-                  <div class="icon-box">${SVG.folder}</div>
-                  <div class="row gap-1">
-                    <span class="badge ${f.source === "Drive" ? "badge-pri" : (f.source === "CSV" || f.source === "File" || f.source === "Excel") ? "badge-ok" : "badge-warn"}">${esc(f.source)}</span>
-                  </div>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <p class="t-h3 truncate">${esc(txt(f.name))}</p>
-                  <p class="t-xs truncate">${esc(txt(f.sub))}</p>
-                  <div class="row-between mt-1">
-                    <span class="t-xs">${f.files.length} sets • ${count} MCQs</span>
-                    <span class="badge ${f.offline ? "badge-ok" : ""}">${f.offline ? "Offline" : "Online"}</span>
-                  </div>
-                </div>
-              </button>
-            `;
-          }).join("") || `<div class="card t-center t-xs" style="grid-column:1/-1">No folders match "${esc(S.homeSearch)}".</div>`}
+        <div class="card t-center col gap-2" style="padding:28px 16px">
+          <div class="spinner"></div>
+          <p class="t-xs">${S.lang === "hi" ? "लोड हो रहा है..." : "Loading from API / offline cache..."}</p>
         </div>
       `;
-    } else if (!curFile) {
-      const files = curFolder.files.filter((fl) => !q || txt(fl.name).toLowerCase().includes(q));
+    } else if (!isImportedView && _homeCache.error) {
       listHtml = `
-        <div class="col folder-list">
-          ${files.map((fl) => {
-            const count = fl.chapters.reduce((a, ch) => a + (ch.explicitIds ? ch.explicitIds.length : S.questions.filter((x) => x.chapterId === ch.id).length), 0);
-            return `
-              <button type="button" class="folder-card" data-open-file="${esc(fl.id)}">
+        <div class="card t-center col gap-2" style="padding:24px 16px">
+          <p class="t-h3 t-err">Could not load folder</p>
+          <p class="t-xs">${esc(_homeCache.error)}</p>
+          <button type="button" class="btn btn-primary btn-sm" id="retryHomeBtn">↻ Retry</button>
+        </div>
+      `;
+    } else if (isImportedView) {
+      if (top.kind === "imported") {
+        const bySub = {};
+        imported.forEach((it) => { (bySub[it.subject] = bySub[it.subject] || []).push(it); });
+        const subs = Object.keys(bySub).filter((name) => !q || name.toLowerCase().includes(q));
+        listHtml = `
+          <div class="col folder-list">
+            ${subs.map((sub) => `
+              <button type="button" class="folder-card" data-open-imp-sub="${esc(sub)}">
                 <div class="icon-box">${SVG.file}</div>
                 <div class="min-w-0 flex-1">
                   <div class="row-between">
-                    <p class="t-h3 truncate">${esc(txt(fl.name))}</p>
-                    <span class="badge ${fl.offline ? "badge-ok" : ""}">${fl.offline ? "Offline" : esc(fl.source)}</span>
+                    <p class="t-h3 truncate">${esc(sub)}</p>
+                    <span class="badge badge-ok">Offline</span>
                   </div>
-                  <p class="t-xs mt-1">${fl.chapters.length} chapters • ${count} MCQs ready</p>
+                  <p class="t-xs mt-1">${bySub[sub].length} MCQs</p>
                 </div>
               </button>
-            `;
-          }).join("")}
-        </div>
-      `;
-    } else {
-      const chaps = curFile.chapters.filter((ch) => !q || txt(ch.name).toLowerCase().includes(q));
+            `).join("") || `<div class="card t-center t-xs">No imported subjects yet.</div>`}
+          </div>
+        `;
+      } else {
+        const items = imported.filter((it) => it.subject === top.id);
+        const byCh = {};
+        items.forEach((it) => { (byCh[it.chapter] = byCh[it.chapter] || []).push(it); });
+        const chs = Object.keys(byCh).filter((name) => !q || name.toLowerCase().includes(q));
+        listHtml = `
+          <div class="col">
+            ${chs.map((chName) => {
+              const chItems = byCh[chName];
+              return `
+                <div class="card col">
+                  <div class="row-start">
+                    <div class="icon-box">${SVG.book}</div>
+                    <div class="min-w-0 flex-1">
+                      <div class="row-between">
+                        <p class="t-h3 truncate">${esc(chName)}</p>
+                        <span class="badge badge-ok">Offline</span>
+                      </div>
+                      <p class="t-xs mt-1">${chItems.length} MCQs</p>
+                    </div>
+                  </div>
+                  <div class="row gap-2">
+                    <button type="button" class="btn btn-primary btn-sm flex-1" data-imp-ch="${esc(chName)}" data-mode="practice">${esc(t("practiceMode"))} →</button>
+                    <button type="button" class="btn btn-soft btn-sm flex-1" data-imp-ch="${esc(chName)}" data-mode="exam">${esc(t("examMode"))}</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      }
+    } else if (top && top.kind === "file") {
+      const chaps = _homeCache.chapters.map((name, idx) => ({ name, idx1: idx + 1 }))
+        .filter((c) => !q || c.name.toLowerCase().includes(q));
       listHtml = `
         <div class="col">
           ${chaps.map((ch) => {
-            const count = ch.explicitIds ? ch.explicitIds.length : S.questions.filter((x) => x.chapterId === ch.id).length;
+            const isOff = _homeCache.cachedSet.has(`qs:${top.id}:${ch.idx1}`);
             return `
               <div class="card col">
                 <div class="row-start">
                   <div class="icon-box">${SVG.book}</div>
                   <div class="min-w-0 flex-1">
                     <div class="row-between">
-                      <p class="t-h3 truncate">${esc(txt(ch.name))}</p>
-                      <span class="badge ${ch.offline ? "badge-ok" : ""}">${ch.offline ? "Offline" : "Online"}</span>
+                      <p class="t-h3 truncate">${esc(ch.name)}</p>
+                      <span class="badge ${isOff ? "badge-ok" : ""}">${isOff ? "Offline" : "Online"}</span>
                     </div>
-                    <p class="t-xs mt-1">${count} MCQs${ch.acc ? ` • Best ${ch.acc}%` : " • Not attempted"}</p>
+                    <p class="t-xs mt-1">Chapter ${ch.idx1}${isOff ? " • Saved on device" : " • Tap to download"}</p>
                   </div>
                 </div>
-                <div class="progress ${ch.acc >= 75 ? "progress-ok" : ch.acc > 0 ? "progress-warn" : ""}">
-                  <div style="width:${ch.acc || 0}%"></div>
-                </div>
                 <div class="row gap-2">
-                  <button type="button" class="btn btn-primary btn-sm flex-1" data-start-ch="${esc(ch.id)}" data-mode="practice">${esc(t("practiceMode"))} →</button>
-                  <button type="button" class="btn btn-soft btn-sm flex-1" data-start-ch="${esc(ch.id)}" data-mode="exam">${esc(t("examMode"))}</button>
+                  <button type="button" class="btn btn-primary btn-sm flex-1" data-api-ch="${ch.idx1}" data-ch-name="${esc(ch.name)}" data-mode="practice">${esc(t("practiceMode"))} →</button>
+                  <button type="button" class="btn btn-soft btn-sm flex-1" data-api-ch="${ch.idx1}" data-ch-name="${esc(ch.name)}" data-mode="exam">${esc(t("examMode"))}</button>
                 </div>
               </div>
             `;
-          }).join("")}
+          }).join("") || `<div class="card t-center t-xs">No chapters found.</div>`}
         </div>
+      `;
+    } else {
+      const fList = _homeCache.folders.filter((f) => !q || f.name.toLowerCase().includes(q));
+      const flList = _homeCache.files.filter((fl) => !q || fl.name.toLowerCase().includes(q));
+      const showImportedCard = isRoot && imported.length > 0 && (!q || "imported excel csv".includes(q));
+      listHtml = `
+        ${fList.length || showImportedCard ? `
+          <div class="${S.homeLayout === "grid" ? "grid-2 folder-grid" : "col folder-list"}">
+            ${showImportedCard ? `
+              <button type="button" class="folder-card" id="openImportedRootBtn">
+                <div class="row-between" style="width:100%">
+                  <div class="icon-box">${SVG.folder}</div>
+                  <span class="badge badge-ok">Local</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="t-h3 truncate">Imported Excel / CSV</p>
+                  <p class="t-xs mt-1">${imported.length} MCQs • Offline</p>
+                </div>
+              </button>
+            ` : ""}
+            ${fList.map((f) => `
+              <button type="button" class="folder-card" data-open-api-dir="${esc(f.id)}" data-dir-name="${esc(f.name)}">
+                <div class="row-between" style="width:100%">
+                  <div class="icon-box">${SVG.folder}</div>
+                  <span class="badge badge-pri">Folder</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="t-h3 truncate">${esc(f.name)}</p>
+                  <p class="t-xs mt-1">${S.lang === "hi" ? "अध्ययन सामग्री" : "Tap to open"}</p>
+                </div>
+              </button>
+            `).join("")}
+          </div>
+        ` : ""}
+        ${flList.length ? `
+          <div class="col folder-list mt-1">
+            ${flList.map((fl) => `
+              <button type="button" class="folder-card" data-open-api-file="${esc(fl.id)}" data-file-name="${esc(fl.name)}">
+                <div class="icon-box">${SVG.file}</div>
+                <div class="min-w-0 flex-1">
+                  <div class="row-between">
+                    <p class="t-h3 truncate">${esc(fl.name)}</p>
+                    <span class="badge">Subject</span>
+                  </div>
+                  <p class="t-xs mt-1">Tap to view chapters</p>
+                </div>
+              </button>
+            `).join("")}
+          </div>
+        ` : ""}
+        ${!fList.length && !flList.length && !showImportedCard ? `<div class="card t-center t-xs">No items found in this folder.</div>` : ""}
       `;
     }
 
     const qz = S.activeQuiz;
-    const contTitle = qz ? qz.title : "Ch. 2 • Fundamental Rights";
-    const contSub = qz ? `${qz.subject} • ${Object.keys(qz.answers).length}/${qz.qIds.length} answered` : "Polity & Constitution • 5 ready MCQs";
-    const contPct = qz ? Math.round((Object.keys(qz.answers).length / Math.max(1, qz.qIds.length)) * 100) : 47;
+    const contTitle = qz ? qz.title : (S.lang === "hi" ? "परीक्षा की तैयारी शुरू करें" : "Start Practicing");
+    const contSub = qz ? `${qz.subject} • ${Object.keys(qz.answers).length}/${qz.qIds.length} answered` : `${cachedCount} chapters cached offline • ${S.lang === "hi" ? "हिंदी स्रोत" : "English source"}`;
+    const contPct = qz ? Math.round((Object.keys(qz.answers).length / Math.max(1, qz.qIds.length)) * 100) : 0;
 
     el.innerHTML = `
       <div class="screen">
-        ${depth === 0 && S.updateAvailable && !S.updateDismissed ? `
-          <div class="banner banner-info">
-            <div class="row-between">
-              <div class="min-w-0">
-                <p class="t-sm t-black">New pack v1.0.3 available on Drive</p>
-                <p class="t-xs">+40 new SSC CGL & UPPCS Polity questions</p>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm" id="homeUpdateBtn">Update</button>
-            </div>
-          </div>
-        ` : ""}
-
-        ${depth === 0 ? `
+        ${isRoot ? `
           <div class="hero-card">
             <div class="row-start">
               <div class="min-w-0">
-                <p class="hero-kicker">${esc(t("continueLabel"))}</p>
+                <p class="hero-kicker">${qz ? esc(t("continueLabel")) : esc(S.user.name || t("brand"))}</p>
                 <p class="hero-title">${esc(contTitle)}</p>
                 <p class="hero-sub">${esc(contSub)}</p>
               </div>
-              <span class="hero-pct">${contPct}%</span>
+              ${qz ? `<span class="hero-pct">${contPct}%</span>` : ""}
             </div>
-            <div class="hero-bar"><div style="width:${contPct}%"></div></div>
+            ${qz ? `<div class="hero-bar"><div style="width:${contPct}%"></div></div>` : ""}
             <div class="row-between">
-              <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.28);color:#fff" id="homeDailyBtn">Daily Quiz (5 Qs)</button>
-              <button type="button" class="hero-btn" id="homeResumeBtn">${esc(t("resumeBtn"))}</button>
+              <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.28);color:#fff" id="homeFriendsBtn">Friendly Quiz</button>
+              ${qz ? `<button type="button" class="hero-btn" id="homeResumeBtn">${esc(t("resumeBtn"))}</button>` : `<button type="button" class="hero-btn" id="homeRefreshAllBtn">↻ Sync Library</button>`}
             </div>
-          </div>
-
-          <div class="card row-between" style="cursor:pointer" id="homeFriendlyCard">
-            <div class="row min-w-0">
-              <div class="icon-box">${SVG.users}</div>
-              <div class="min-w-0">
-                <p class="t-h3">Friendly Quiz • Challenge Friends</p>
-                <p class="t-xs truncate">Live room or offline challenge code</p>
-              </div>
-            </div>
-            <span class="btn btn-soft btn-sm">Play →</span>
           </div>
         ` : ""}
 
         <div class="row-between">
           <nav class="breadcrumbs" aria-label="Breadcrumb">
             <button type="button" class="crumb-btn" id="crumbHome">${esc(t("home"))}</button>
-            ${curFolder ? `<span>/</span>${curFile ? `<button type="button" class="crumb-btn" id="crumbFolder">${esc(txt(curFolder.name))}</button>` : `<span class="crumb-current">${esc(txt(curFolder.name))}</span>`}` : ""}
-            ${curFile ? `<span>/</span><span class="crumb-current">${esc(txt(curFile.name))}</span>` : ""}
+            ${_homeNav.map((step, i) => `
+              <span>/</span>
+              ${i < _homeNav.length - 1
+                ? `<button type="button" class="crumb-btn" data-crumb="${i}">${esc(step.name)}</button>`
+                : `<span class="crumb-current">${esc(step.name)}</span>`}
+            `).join("")}
           </nav>
           <button type="button" class="btn btn-sm shrink-0" id="homeSyncBtn">↻ ${esc(t("sync"))}</button>
         </div>
@@ -1382,38 +1580,30 @@
             ${SVG.search}
             <input type="search" class="input" id="homeSearchInput" value="${esc(S.homeSearch)}" placeholder="${esc(t("searchPh"))}" />
           </div>
-          ${depth === 0 ? `<button type="button" class="icon-btn" id="layoutBtn" title="Switch grid/list">${S.homeLayout === "grid" ? "☰" : "⊞"}</button>` : ""}
+          ${!isImportedView && (!top || top.kind === "dir") ? `<button type="button" class="icon-btn" id="layoutBtn" title="Switch grid/list">${S.homeLayout === "grid" ? "☰" : "⊞"}</button>` : ""}
         </div>
-
-        ${depth === 0 ? `
-          <div class="chips">
-            ${["all", "offline", "drive", "api"].map((k) => `<button type="button" class="chip ${S.homeFilter === k ? "active" : ""}" data-hfilter="${k}">${esc(t(k))}</button>`).join("")}
-          </div>
-        ` : ""}
 
         ${listHtml}
       </div>
     `;
 
-    const up = el.querySelector("#homeUpdateBtn");
-    if (up) up.onclick = () => go("updates");
+    const rb = el.querySelector("#retryHomeBtn");
+    if (rb) rb.onclick = () => loadCurrentHomeView(true);
     const rs = el.querySelector("#homeResumeBtn");
-    if (rs) rs.onclick = () => {
-      if (S.activeQuiz) go("quiz");
-      else startQuizByChapter("pol_fr", "Fundamental Rights", "Polity", "practice");
-    };
-    const dq = el.querySelector("#homeDailyBtn");
-    if (dq) dq.onclick = () => {
-      const ids = D.seededShuffle(S.questions, "daily_2026_12_25").slice(0, 5).map((x) => x.id);
-      startQuiz("Daily Quiz • 25 Dec", "Mixed", ids, "exam");
-    };
-    const fc = el.querySelector("#homeFriendlyCard");
-    if (fc) fc.onclick = () => go("friends");
+    if (rs) rs.onclick = () => go("quiz");
+    const rfAll = el.querySelector("#homeRefreshAllBtn");
+    if (rfAll) rfAll.onclick = () => loadCurrentHomeView(true);
+    const fr = el.querySelector("#homeFriendsBtn");
+    if (fr) fr.onclick = () => go("friends");
     const ch = el.querySelector("#crumbHome");
-    if (ch) ch.onclick = () => { S.folderPath = []; render(); };
-    const cf = el.querySelector("#crumbFolder");
-    if (cf) cf.onclick = () => { S.folderPath = [S.folderPath[0]]; render(); };
-    el.querySelector("#homeSyncBtn").onclick = () => toast(`All ${S.questions.length} MCQs synced offline!`);
+    if (ch) ch.onclick = () => { _homeNav = []; S.homeSearch = ""; _homeCache.key = ""; loadCurrentHomeView(false); };
+    el.querySelectorAll("[data-crumb]").forEach((b) => {
+      b.onclick = () => { _homeNav = _homeNav.slice(0, Number(b.dataset.crumb) + 1); S.homeSearch = ""; _homeCache.key = ""; loadCurrentHomeView(false); };
+    });
+    el.querySelector("#homeSyncBtn").onclick = () => {
+      if (isImportedView) toast(`${imported.length} imported MCQs ready offline`);
+      else loadCurrentHomeView(true);
+    };
     el.querySelector("#homeSearchInput").oninput = (e) => {
       S.homeSearch = e.target.value;
       const pos = e.target.selectionStart;
@@ -1423,24 +1613,26 @@
     };
     const lb = el.querySelector("#layoutBtn");
     if (lb) lb.onclick = () => { S.homeLayout = S.homeLayout === "grid" ? "list" : "grid"; save(); render(); };
-    el.querySelectorAll("[data-hfilter]").forEach((b) => {
-      b.onclick = () => { S.homeFilter = b.dataset.hfilter; render(); };
+
+    const oi = el.querySelector("#openImportedRootBtn");
+    if (oi) oi.onclick = () => { _homeNav = [{ kind: "imported", id: "imported", name: "Imported Excel / CSV" }]; S.homeSearch = ""; render(); };
+    el.querySelectorAll("[data-open-imp-sub]").forEach((b) => {
+      b.onclick = () => { _homeNav.push({ kind: "imp_sub", id: b.dataset.openImpSub, name: b.dataset.openImpSub }); S.homeSearch = ""; render(); };
     });
-    el.querySelectorAll("[data-open-folder]").forEach((b) => {
-      b.onclick = () => { S.folderPath = [b.dataset.openFolder]; S.homeSearch = ""; render(); };
-    });
-    el.querySelectorAll("[data-open-file]").forEach((b) => {
-      b.onclick = () => { S.folderPath = [S.folderPath[0], b.dataset.openFile]; S.homeSearch = ""; render(); };
-    });
-    el.querySelectorAll("[data-start-ch]").forEach((b) => {
+    el.querySelectorAll("[data-imp-ch]").forEach((b) => {
       b.onclick = () => {
-        const chObj = curFile.chapters.find((c) => c.id === b.dataset.startCh);
-        if (chObj && chObj.explicitIds) {
-          startQuiz(txt(chObj.name), txt(curFile.name), chObj.explicitIds, b.dataset.mode);
-        } else {
-          startQuizByChapter(b.dataset.startCh, txt(chObj ? chObj.name : "Chapter"), txt(curFile.name), b.dataset.mode);
-        }
+        const chItems = imported.filter((it) => it.subject === top.id && it.chapter === b.dataset.impCh);
+        openSetPickerModal(b.dataset.impCh, top.id, chItems, b.dataset.mode);
       };
+    });
+    el.querySelectorAll("[data-open-api-dir]").forEach((b) => {
+      b.onclick = () => { _homeNav.push({ kind: "dir", id: b.dataset.openApiDir, name: b.dataset.dirName }); S.homeSearch = ""; _homeCache.key = ""; loadCurrentHomeView(false); };
+    });
+    el.querySelectorAll("[data-open-api-file]").forEach((b) => {
+      b.onclick = () => { _homeNav.push({ kind: "file", id: b.dataset.openApiFile, name: b.dataset.fileName }); S.homeSearch = ""; _homeCache.key = ""; loadCurrentHomeView(false); };
+    });
+    el.querySelectorAll("[data-api-ch]").forEach((b) => {
+      b.onclick = () => launchApiChapter(top.id, Number(b.dataset.apiCh), b.dataset.chName, top.name, b.dataset.mode);
     });
   }
 
@@ -1573,7 +1765,7 @@
     el.querySelector("#qFlagBtn").onclick = () => {
       const i = S.bookmarks.indexOf(q.id);
       if (i >= 0) { S.bookmarks.splice(i, 1); toast("Removed from Bookmarks"); }
-      else { S.bookmarks.unshift(q.id); toast("★ Saved to Bookmarks!"); }
+      else { S.bookmarks.unshift(q.id); persistQSnap(qObj); toast("★ Saved to Bookmarks!"); }
       save(); render();
     };
     el.querySelector("#qReportBtn").onclick = () => openReportModal(q);
@@ -1926,7 +2118,7 @@
         </div>
 
         <div class="grid-3">
-          <div class="stat-box"><div class="stat-val t-pri">${S.questions.length}</div><div class="stat-label">MCQs Cached</div></div>
+          <div class="stat-box"><div class="stat-val t-pri">${_qMap.size}</div><div class="stat-label">MCQs Cached</div></div>
           <div class="stat-box"><div class="stat-val t-ok">${S.bookmarks.length}</div><div class="stat-label">Bookmarks</div></div>
           <div class="stat-box"><div class="stat-val">${S.reports.length}</div><div class="stat-label">Reports</div></div>
         </div>
@@ -2011,7 +2203,7 @@
         go("updates");
       }
     };
-    el.querySelector("#profReportBtn").onclick = () => openReportModal(qView(S.questions[0]));
+    el.querySelector("#profReportBtn").onclick = () => { const first = allAvailableQuestions()[0]; openReportModal(first ? qView(first) : null); };
     el.querySelector("#helpWA").onclick = () => openAdminContact("wa");
     el.querySelector("#helpTG").onclick = () => openAdminContact("tg");
     el.querySelector("#helpMail").onclick = () => openAdminContact("mail");
@@ -2109,7 +2301,7 @@
       }, 180);
     };
     el.querySelector("#updDailyBtn").onclick = () => {
-      const ids = D.seededShuffle(S.questions, "daily_2026_12_25").slice(0, 5).map((x) => x.id);
+      const pool = allAvailableQuestions(); if (!pool.length) { toast("Open one chapter from Home first!"); return; } const ids = D.seededShuffle(pool, "daily_2026_12_25").slice(0, 5).map((x) => x.id);
       startQuiz("Daily Quiz • 25 Dec", "Mixed", ids, "exam");
     };
   }
@@ -2193,8 +2385,23 @@
 
   function renderBattleSetup(el) {
     const b = S.battle;
-    const subjects = [...new Set(S.questions.map((q) => q.subject))];
-    const chapters = [...new Set(S.questions.map((q) => q.chapter))];
+    const allQs = allAvailableQuestions();
+    const subjects = [...new Set(allQs.map((q) => q.subject))];
+    const chapters = [...new Set(allQs.map((q) => q.chapter))];
+    if (!allQs.length) {
+      el.innerHTML = `
+        <div class="screen">
+          <div class="card-lg t-center col gap-3" style="padding:28px 18px">
+            <div class="icon-box-lg">${SVG.users}</div>
+            <h1 class="t-h1">Friendly Quiz</h1>
+            <p class="t-xs">Open at least one chapter from Home (or import an Excel/CSV file) first so questions are cached offline.</p>
+            <button type="button" class="btn btn-primary btn-full" id="fqGoHomeBtn">← Browse Chapters</button>
+          </div>
+        </div>
+      `;
+      el.querySelector("#fqGoHomeBtn").onclick = () => go("home");
+      return;
+    }
     const scopeOpts = b.mode === "subject" ? subjects : b.mode === "chapter" ? chapters : ["Mixed All"];
     if (!scopeOpts.includes(b.scope)) b.scope = scopeOpts[0];
 
@@ -2696,7 +2903,7 @@
   }
 
   render();
-  tryAutoLoadCsv();
+  hydrateOfflineStore();
   // Restore real Firebase Auth session automatically once firebase-config.js is configured
   if (FB && FB.isConfigured()) {
     if (FB.checkRedirectResult) FB.checkRedirectResult().catch(() => {});
@@ -2721,6 +2928,7 @@
           S.isAuthed = true;
           S.registeredDeviceId = "";
           if (S.screen === "login") S.screen = "home";
+          _homeCache.key = "";
         } else {
           S.isAuthed = false;
           S.registeredDeviceId = check.registeredDeviceId || "";

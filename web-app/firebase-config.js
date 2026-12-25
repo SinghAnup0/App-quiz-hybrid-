@@ -10,6 +10,14 @@ window.PW_CONFIG = {
     driveFolderId: "1KeAxFkej1x2BGQL9nyKLN9GFEdMks9V7"
   },
 
+  // Live question bank API (swappable via web-app/data-api.js)
+  dataApi: {
+    baseUrl: "https://git-hub-public-mc-qwithsecure.vercel.app/api/get-data",
+    englishRoot: "data/English",
+    hindiRoot: "data/Hindi",
+    setSize: 50
+  },
+
   // Admin contact links shown on Login (Pending / Wrong Device) and Profile & Help
   admin: {
     whatsappNumber: "", // Optional: e.g. "919876543210"
