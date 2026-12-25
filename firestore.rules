@@ -6,50 +6,117 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isApproved() {
+    function isAdmin() {
       return signedIn()
-        && exists(/databases/$(database)/documents/authorized_users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/authorized_users/$(request.auth.uid)).data.approved == true
-        && get(/databases/$(database)/documents/authorized_users/$(request.auth.uid)).data.disabled != true;
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'premlatajee26@gmail.com';
     }
 
-    // Users can create their own initial pending request (approved: false) and read their own doc.
-    // Only Firebase Console / Admin SDK can flip approved: true or reset deviceId.
+    function isApproved() {
+      return isAdmin() || (
+        signedIn()
+        && exists(/databases/$(database)/documents/authorized_users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/authorized_users/$(request.auth.uid)).data.get('approved', false) == true
+        && get(/databases/$(database)/documents/authorized_users/$(request.auth.uid)).data.get('disabled', false) != true
+      );
+    }
+
+    function isBoundedStr(v, maxLen) {
+      return v is string && v.size() <= maxLen;
+    }
+
+    // Users can read their own record and submit one initial pending request (approved: false).
+    // Only the verified admin can list, approve, disable, or reset a user's deviceId.
     match /authorized_users/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
+      allow get: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow list: if isAdmin();
       allow create: if signedIn()
         && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'email', 'displayName', 'deviceId', 'approved', 'disabled', 'requestedAt'
+        ])
+        && isBoundedStr(request.resource.data.email, 200)
+        && isBoundedStr(request.resource.data.displayName, 120)
+        && isBoundedStr(request.resource.data.deviceId, 64)
         && request.resource.data.approved == false
         && request.resource.data.disabled == false;
-      allow update, delete: if false;
+      allow update, delete: if isAdmin();
     }
 
-    // Question error reports — approved users can submit reports; admins manage via Console.
+    // Question error reports — approved users can create bounded reports and read their own.
     match /question_reports/{reportId} {
-      allow create: if isApproved() && request.resource.data.uid == request.auth.uid;
-      allow read: if isApproved() && resource.data.uid == request.auth.uid;
-      allow update, delete: if false;
+      allow create: if isApproved()
+        && request.resource.data.keys().hasOnly([
+          'qId', 'qPreview', 'type', 'note', 'uid', 'email', 'status', 'createdAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && isBoundedStr(request.resource.data.qId, 120)
+        && isBoundedStr(request.resource.data.qPreview, 300)
+        && isBoundedStr(request.resource.data.type, 60)
+        && isBoundedStr(request.resource.data.note, 1000)
+        && isBoundedStr(request.resource.data.email, 200);
+      allow get: if isAdmin() || (isApproved() && resource.data.uid == request.auth.uid);
+      allow list: if isAdmin();
+      allow update, delete: if isAdmin();
     }
 
-    // Real-time Friendly Quiz rooms (Spark free plan — zero custom server).
+    // Real-time Friendly Quiz rooms (join by room code; listing disabled to prevent enumeration).
     match /quiz_rooms/{roomCode} {
-      allow read: if isApproved();
-      allow create: if isApproved() && request.resource.data.hostUid == request.auth.uid;
-      allow update: if isApproved() && resource.data.hostUid == request.auth.uid;
-      allow delete: if isApproved() && resource.data.hostUid == request.auth.uid;
+      allow get: if isApproved();
+      allow list: if false;
+      allow create: if isApproved()
+        && roomCode.size() >= 4 && roomCode.size() <= 16
+        && request.resource.data.keys().hasOnly([
+          'hostUid', 'status', 'mode', 'scope', 'count', 'timerSec',
+          'maxPlayers', 'seed', 'questionRefs', 'dataVersion', 'createdAt'
+        ])
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.mode in ['subject', 'chapter', 'random']
+        && isBoundedStr(request.resource.data.scope, 120)
+        && isBoundedStr(request.resource.data.seed, 64)
+        && isBoundedStr(request.resource.data.dataVersion, 32)
+        && request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 50
+        && request.resource.data.timerSec is int && request.resource.data.timerSec >= 0 && request.resource.data.timerSec <= 300
+        && request.resource.data.maxPlayers is int && request.resource.data.maxPlayers >= 2 && request.resource.data.maxPlayers <= 50
+        && request.resource.data.questionRefs is list && request.resource.data.questionRefs.size() >= 1 && request.resource.data.questionRefs.size() <= 50;
+      allow update: if isApproved()
+        && resource.data.hostUid == request.auth.uid
+        && request.resource.data.hostUid == resource.data.hostUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.status in ['waiting', 'playing', 'finished']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'questionRefs', 'timerSec']);
+      allow delete: if isAdmin() || (isApproved() && resource.data.hostUid == request.auth.uid);
 
       // Each player may only write to their own score document.
       match /players/{playerId} {
         allow read: if isApproved();
-        allow create, update: if isApproved() && request.auth.uid == playerId;
-        allow delete: if isApproved() && request.auth.uid == playerId;
+        allow create, update: if isApproved()
+          && request.auth.uid == playerId
+          && request.resource.data.keys().hasOnly([
+            'name', 'lang', 'score', 'correct', 'timeSec', 'answered', 'ready', 'updatedAt'
+          ])
+          && isBoundedStr(request.resource.data.name, 80)
+          && request.resource.data.lang in ['EN', 'HI']
+          && request.resource.data.score is number && request.resource.data.score >= 0 && request.resource.data.score <= 20000
+          && request.resource.data.correct is int && request.resource.data.correct >= 0 && request.resource.data.correct <= 100
+          && request.resource.data.answered is int && request.resource.data.answered >= 0 && request.resource.data.answered <= 100
+          && request.resource.data.timeSec is number && request.resource.data.timeSec >= 0 && request.resource.data.timeSec <= 86400
+          && request.resource.data.ready is bool;
+        allow delete: if isAdmin() || (isApproved() && request.auth.uid == playerId);
       }
     }
 
-    // Public/app-wide notices managed by admin in Firebase Console.
+    // App-wide notices managed by verified admin.
     match /announcements/{id} {
       allow read: if signedIn();
-      allow write: if false;
+      allow write: if isAdmin();
+    }
+
+    // Default deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
