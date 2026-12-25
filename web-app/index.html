@@ -2,55 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Parikshawala — Unified offline-ready bilingual MCQ quiz web app linking Login, Sources, Folders, Quiz, Results, Extras, and Friendly Quiz." />
-  <title>Parikshawala — Unified Quiz Web App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Parikshawala — Offline-ready bilingual MCQ quiz and exam preparation app." />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>Parikshawala</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%234f46e5'/%3E%3Cpath fill='%23fff' d='M12 4L3 8.5 12 13l9-4.5L12 4zm-5 6.4v4c0 1.9 2.2 3.5 5 3.5s5-1.6 5-3.5v-4L12 13l-5-2.6z'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="preview-shell">
-    <!-- Subtle Reviewer Navigation Strip (jump to any screen or resize width) -->
-    <div class="review-bar" id="reviewBar">
-      <div class="review-bar-top">
-        <span class="review-label">
-          <span class="review-dot"></span>
-          Parikshawala Web App Preview • All 7 Screens Linked
-        </span>
-        <div class="review-actions">
-          <button type="button" class="r-chip" id="frameToggleBtn">Mobile (412px)</button>
-          <button type="button" class="r-chip" id="hideBarBtn" title="Hide preview strip">Hide Bar</button>
-        </div>
-      </div>
-      <div class="review-pills" id="reviewPills">
-        <button type="button" class="r-pill" data-jump="login">1. Login</button>
-        <button type="button" class="r-pill" data-jump="settings">2. Sources</button>
-        <button type="button" class="r-pill" data-jump="home">3. Folders</button>
-        <button type="button" class="r-pill" data-jump="quiz">4. Quiz</button>
-        <button type="button" class="r-pill" data-jump="results">5. Results</button>
-        <button type="button" class="r-pill" data-jump="bookmarks">6a. Bookmarks</button>
-        <button type="button" class="r-pill" data-jump="history">6b. History</button>
-        <button type="button" class="r-pill" data-jump="profile">6c. Profile</button>
-        <button type="button" class="r-pill" data-jump="updates">6d. Updates</button>
-        <button type="button" class="r-pill" data-jump="empty">6e. No Data</button>
-        <button type="button" class="r-pill" data-jump="friends">7. Friendly Quiz</button>
-      </div>
-    </div>
-
-    <!-- Main App Frame -->
+  <div class="app-shell">
     <div class="app-frame" id="appFrame">
       <!-- Sticky App Navbar -->
       <header class="app-header" id="appHeader"></header>
 
-      <!-- Dynamic Screen Container -->
+      <!-- Active Screen Container -->
       <main class="app-main" id="appMain"></main>
 
       <!-- Persistent Bottom Navigation -->
       <nav class="bottom-nav hidden" id="bottomNav" aria-label="Primary navigation"></nav>
     </div>
-
-    <!-- Hidden Restore Button if Reviewer Bar is Hidden -->
-    <button type="button" class="r-chip hidden" id="showBarBtn">Show Preview Strip</button>
   </div>
 
   <!-- Modal & Toast Layer -->

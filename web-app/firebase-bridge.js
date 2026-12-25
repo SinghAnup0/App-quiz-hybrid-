@@ -66,7 +66,7 @@
   }
 
   function getMode() {
-    return hasRealConfig() ? "live" : "demo";
+    return hasRealConfig() ? "live" : "unconfigured";
   }
 
   function getNativeDeviceId(fallback) {
@@ -76,7 +76,20 @@
         if (id) return String(id);
       }
     } catch (_) {}
-    return fallback || "PW-8F4A-29C1-7D0E";
+    if (fallback) return fallback;
+    try {
+      const k = "pw_device_id";
+      let saved = localStorage.getItem(k);
+      if (!saved) {
+        const chars = "0123456789ABCDEF";
+        const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * 16)]).join("");
+        saved = `PW-${seg()}-${seg()}-${seg()}`;
+        localStorage.setItem(k, saved);
+      }
+      return saved;
+    } catch (_) {
+      return "PW-WEB0-0000-0000";
+    }
   }
 
   function shareText(text, title) {
@@ -112,24 +125,41 @@
     return { isAndroid: false, versionName: "web", uiVersion: "" };
   }
 
-  /* ---- Auth ---- */
+  function requireLive(st) {
+    if (!st || !st.ready) {
+      throw new Error("Firebase Authentication is not configured yet. Add your Firebase Web App config in firebase-config.js.");
+    }
+  }
+
+  /* ---- Auth (strict — never bypasses with a fake user) ---- */
+  async function onAuthStateChanged(callback) {
+    if (!hasRealConfig()) return () => {};
+    const st = await init();
+    if (!st.ready || !_auth) return () => {};
+    return _auth.onAuthStateChanged(callback);
+  }
+
+  function getCurrentUser() {
+    return (_ready && _auth) ? _auth.currentUser : null;
+  }
+
   async function signInWithEmail(email, password) {
     const st = await init();
-    if (!st.ready) return { mode: "demo", user: { uid: "demo_uid", email, displayName: email.split("@")[0] } };
+    requireLive(st);
     const cred = await _auth.signInWithEmailAndPassword(email, password);
     return { mode: "live", user: cred.user };
   }
 
   async function signUpWithEmail(email, password) {
     const st = await init();
-    if (!st.ready) return { mode: "demo", user: { uid: "demo_uid", email, displayName: email.split("@")[0] } };
+    requireLive(st);
     const cred = await _auth.createUserWithEmailAndPassword(email, password);
     return { mode: "live", user: cred.user };
   }
 
   async function signInWithGoogle() {
     const st = await init();
-    if (!st.ready) return { mode: "demo", user: { uid: "demo_uid", email: "student@parikshawala.in", displayName: "Anup Singh" } };
+    requireLive(st);
     const provider = new window.firebase.auth.GoogleAuthProvider();
     const cred = await _auth.signInWithPopup(provider);
     return { mode: "live", user: cred.user };
@@ -137,7 +167,7 @@
 
   async function sendPasswordReset(email) {
     const st = await init();
-    if (!st.ready) return { mode: "demo" };
+    requireLive(st);
     await _auth.sendPasswordResetEmail(email);
     return { mode: "live" };
   }
@@ -153,7 +183,8 @@
   async function verifyAuthorizedDevice(user, deviceId) {
     if (!FB.requireDeviceApproval) return { status: "approved" };
     const st = await init();
-    if (!st.ready || !user || !user.uid) return { status: "approved", mode: "demo" };
+    requireLive(st);
+    if (!user || !user.uid) return { status: "disabled", deviceId };
 
     const ref = _db.collection("authorized_users").doc(user.uid);
     const snap = await ref.get();
@@ -322,6 +353,8 @@
     isConfigured: hasRealConfig,
     getMode,
     init,
+    onAuthStateChanged,
+    getCurrentUser,
     getNativeDeviceId,
     shareText,
     checkAppUpdate,

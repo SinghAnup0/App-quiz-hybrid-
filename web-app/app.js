@@ -5,7 +5,7 @@
   const D = window.PW_DATA;
   const FB = window.PW_FIREBASE || null;
   const CFG = window.PW_CONFIG || {};
-  const STORE_KEY = "pw_unified_v1";
+  const STORE_KEY = "pw_prod_v1";
 
   const SVG = {
     cap: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 3L2 8l10 5 10-5-10-5zm-6 7.4V15c0 2.2 2.7 4 6 4s6-1.8 6-4v-4.6l-6 3-6-3zm14-1V16h1.5V8.6L20 9.4z"/></svg>',
@@ -45,18 +45,20 @@
       screen: "login",
       prevScreen: "home",
       loginState: "signin",
+      authMode: "signin", // signin | signup
       isAuthed: false,
+      registeredDeviceId: "",
       user: {
-        name: "Anup Singh",
-        email: "student@parikshawala.in",
-        deviceId: FB ? FB.getNativeDeviceId("PW-8F4A-29C1-7D0E") : "PW-8F4A-29C1-7D0E",
-        uid: "demo_uid"
+        name: "",
+        email: "",
+        deviceId: FB ? FB.getNativeDeviceId("") : "PW-WEB0-0000-0000",
+        uid: ""
       },
       lang: "en",
       theme: "light",
       fontScaleIdx: 1, // 0:0.9, 1:1.0, 2:1.12, 3:1.25
-      packVersion: "1.0.2",
-      updateAvailable: true,
+      packVersion: "1.0.3",
+      updateAvailable: false,
       updateDismissed: false,
       hasData: true,
       wideFrame: false,
@@ -72,9 +74,7 @@
       bmSearch: "",
       bmRevealed: {},
       history: JSON.parse(JSON.stringify(D.DEFAULT_HISTORY)),
-      reports: [
-        { id: "r1", qId: "pol_fr_3", qPreview: "Which writ is issued by a higher court...", type: "Typo", note: "Option E shows #VALUE! from sheet", status: "Queued offline", date: "Today • 09:20 AM" }
-      ],
+      reports: [],
       activeQuiz: null,
       lastResult: null,
       reviewFilter: "all",
@@ -92,11 +92,8 @@
         roomCode: "PW4829",
         seed: "PW4829",
         joinInput: "",
-        hostName: "Anup (You)",
-        players: [
-          { id: "me", name: "Anup (You)", lang: "EN", score: 0, correct: 0, timeSec: 0, answered: 0, isMe: true },
-          { id: "p2", name: "Riya Verma", lang: "HI", score: 0, correct: 0, timeSec: 0, answered: 0, isMe: false }
-        ],
+        hostName: "",
+        players: [],
         qIds: [],
         idx: 0,
         picks: {},
@@ -199,14 +196,20 @@
   function applyThemeAndFont() {
     document.documentElement.setAttribute("data-theme", S.theme);
     document.documentElement.style.setProperty("--font-scale", String(FONT_SCALES[S.fontScaleIdx] || 1));
-    const frame = document.getElementById("appFrame");
-    if (frame) frame.classList.toggle("wide", !!S.wideFrame);
-    const ft = document.getElementById("frameToggleBtn");
-    if (ft) ft.textContent = S.wideFrame ? "Desktop (900px)" : "Mobile (412px)";
+  }
+
+  function isSessionValid() {
+    return !!(S.isAuthed && S.user && S.user.uid && FB && FB.isConfigured());
   }
 
   function go(screen, opts) {
     stopTimers();
+    if (screen !== "login" && !isSessionValid()) {
+      S.screen = "login";
+      save();
+      render();
+      return;
+    }
     const o = opts || {};
     if (S.screen !== screen && screen !== "login") {
       S.prevScreen = S.screen;
@@ -377,15 +380,7 @@
     const hdr = document.getElementById("appHeader");
     const nav = document.getElementById("bottomNav");
     const main = document.getElementById("appMain");
-    const pills = document.querySelectorAll(".r-pill");
 
-    pills.forEach((p) => {
-      const target = p.dataset.jump;
-      const active =
-        target === S.screen ||
-        (target === "empty" && S.screen === "home" && !S.hasData);
-      p.classList.toggle("active", active);
-    });
 
     const isLogin = S.screen === "login";
     const isQuiz = S.screen === "quiz";
@@ -495,22 +490,47 @@
     }
   }
 
-  /* ===================== SCREEN 1: LOGIN ===================== */
+  /* ===================== SCREEN 1: LOGIN (PRODUCTION AUTH GATE) ===================== */
+  function openAdminContact(channel) {
+    const adm = (CFG && CFG.admin) || {};
+    const msg = `Hi Admin, Parikshawala access request.\nEmail: ${S.user.email || "N/A"}\nDevice ID: ${S.user.deviceId}`;
+    if (channel === "wa" && adm.whatsappNumber) {
+      window.open(`https://wa.me/${adm.whatsappNumber}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+    } else if (channel === "tg" && adm.telegramHandle) {
+      window.open(`https://t.me/${adm.telegramHandle.replace(/^@/, "")}`, "_blank", "noopener");
+    } else if (channel === "mail" && adm.supportEmail) {
+      window.open(`mailto:${adm.supportEmail}?subject=${encodeURIComponent("Parikshawala Device Access")}&body=${encodeURIComponent(msg)}`, "_blank", "noopener");
+    } else {
+      copyText(msg, "Request message copied!");
+    }
+  }
+
   function renderLogin(el) {
     const st = S.loginState;
-    const stateChips = [
-      ["signin", "Sign In"], ["verifying", "Verifying"], ["pending", "Pending"],
-      ["mismatch", "Wrong Device"], ["disabled", "Disabled"], ["forgot", "Forgot"]
-    ];
+    const fbLive = !!(FB && FB.isConfigured());
     let body = "";
 
     if (st === "signin") {
+      const isSignup = S.authMode === "signup";
       body = `
         <div class="t-center col-sm">
           <div class="icon-box-lg">${SVG.shield}</div>
           <h1 class="t-h1 mt-1">${esc(t("loginTitle"))}</h1>
           <p class="t-xs">${esc(t("loginSub"))}</p>
         </div>
+
+        ${!fbLive ? `
+          <div class="banner banner-warn">
+            <p class="t-sm t-black t-warn">Firebase Authentication Setup Required</p>
+            <p class="t-xs">Login is locked until you add your Firebase Web App keys in <span class="mono">web-app/firebase-config.js</span> and set <span class="mono">enabled: true</span>.</p>
+          </div>
+        ` : ""}
+
+        <div class="seg-group" style="width:100%">
+          <button type="button" class="seg-btn flex-1 ${!isSignup ? "active" : ""}" id="tabSignIn">Sign In</button>
+          <button type="button" class="seg-btn flex-1 ${isSignup ? "active" : ""}" id="tabSignUp">Create Account</button>
+        </div>
+
         <div class="card-muted row-between">
           <div class="min-w-0">
             <p class="t-xs">${esc(t("deviceLabel"))}</p>
@@ -518,37 +538,45 @@
           </div>
           <button type="button" class="btn btn-sm" id="copyDevBtn">Copy</button>
         </div>
+
         <form id="loginForm" class="col" novalidate>
+          ${isSignup ? `
+            <div class="field">
+              <label for="loginName">Full Name</label>
+              <input id="loginName" type="text" class="input" value="${esc(S.user.name)}" placeholder="Your name" autocomplete="name" ${!fbLive ? "disabled" : ""} />
+            </div>
+          ` : ""}
           <div class="field">
             <label for="loginEmail">${esc(t("emailLabel"))}</label>
-            <input id="loginEmail" type="email" class="input" value="${esc(S.user.email)}" placeholder="student@example.com" />
+            <input id="loginEmail" type="email" class="input" value="${esc(S.user.email)}" placeholder="you@example.com" autocomplete="email" required ${!fbLive ? "disabled" : ""} />
           </div>
           <div class="field">
             <div class="row-between">
               <label for="loginPass">${esc(t("passLabel"))}</label>
-              <button type="button" class="t-xs t-pri t-bold" id="goForgotBtn">${esc(t("forgot"))}</button>
+              ${!isSignup ? `<button type="button" class="t-xs t-pri t-bold" id="goForgotBtn" ${!fbLive ? "disabled" : ""}>${esc(t("forgot"))}</button>` : ""}
             </div>
             <div class="input-with-btn">
-              <input id="loginPass" type="password" class="input" value="demo1234" placeholder="Enter your password" />
+              <input id="loginPass" type="password" class="input" placeholder="${isSignup ? "Minimum 6 characters" : "Enter your password"}" autocomplete="${isSignup ? "new-password" : "current-password"}" required ${!fbLive ? "disabled" : ""} />
               <button type="button" class="input-inline-btn" id="togglePassBtn">Show</button>
             </div>
           </div>
-          <button type="submit" class="btn btn-primary btn-lg btn-full">${esc(t("verifyEnter"))}</button>
+          <button type="submit" class="btn btn-primary btn-lg btn-full" ${!fbLive ? "disabled" : ""}>
+            ${isSignup ? "Create Account & Request Access →" : esc(t("verifyEnter"))}
+          </button>
         </form>
+
         <div class="divider">OR</div>
-        <button type="button" class="btn btn-full" id="googleLoginBtn">
+        <button type="button" class="btn btn-full" id="googleLoginBtn" ${!fbLive ? "disabled" : ""}>
           <span class="t-bold" style="color:#4285F4">G</span>
           ${esc(t("googleBtn"))}
         </button>
-        <p class="t-xs t-center">Preview mode: any email enters the app right away.</p>
       `;
     } else if (st === "verifying") {
       body = `
-        <div class="t-center col gap-3" style="padding:20px 0">
+        <div class="t-center col gap-3" style="padding:24px 0">
           <div class="spinner"></div>
           <h1 class="t-h1">Verifying Access...</h1>
-          <p class="t-xs">Checking approved user record & Device ID <span class="mono t-bold">${esc(S.user.deviceId)}</span> in Firestore...</p>
-          <button type="button" class="btn btn-primary" id="skipVerifyBtn">Continue to App →</button>
+          <p class="t-xs">Checking your account and Device ID <span class="mono t-bold">${esc(S.user.deviceId)}</span>.</p>
         </div>
       `;
     } else if (st === "pending") {
@@ -556,16 +584,16 @@
         <div class="t-center col gap-2">
           <div class="icon-box-lg icon-box-warn">${SVG.clock}</div>
           <h1 class="t-h1">Approval Pending</h1>
-          <p class="t-xs">Your account is signed in, waiting for admin approval for this device.</p>
+          <p class="t-xs">Your account is registered and waiting for admin approval for this device.</p>
           <div class="card-muted row-between">
-            <span class="t-xs mono t-bold">${esc(S.user.deviceId)}</span>
+            <span class="t-xs mono t-bold truncate">${esc(S.user.deviceId)}</span>
             <button type="button" class="btn btn-sm" id="copyDevBtn">Copy ID</button>
           </div>
           <div class="row gap-2">
-            <button type="button" class="btn flex-1" id="shareDevBtn">Share ID</button>
-            <button type="button" class="btn btn-primary flex-1" id="recheckBtn">Simulate Approved</button>
+            <button type="button" class="btn flex-1" id="shareDevBtn">Request Approval</button>
+            <button type="button" class="btn btn-primary flex-1" id="recheckBtn">Check Status</button>
           </div>
-          <button type="button" class="btn btn-sm" id="backSigninBtn">← Back to Sign In</button>
+          <button type="button" class="btn btn-sm" id="backSigninBtn">← Sign Out</button>
         </div>
       `;
     } else if (st === "mismatch") {
@@ -573,12 +601,12 @@
         <div class="t-center col gap-2">
           <div class="icon-box-lg icon-box-err">${SVG.alert}</div>
           <h1 class="t-h1">Device Not Authorized</h1>
-          <p class="t-xs">This account is linked to another phone. Request a device reset from your admin.</p>
-          <div class="banner banner-err t-left">
-            <p class="t-xs"><strong class="t-err">Registered:</strong> <span class="mono">PW-11C2-9A0B-4E12</span></p>
+          <p class="t-xs">This account is linked to another device. Ask the admin to reset your Device ID.</p>
+          <div class="banner banner-err" style="text-align:left">
+            <p class="t-xs"><strong class="t-err">Registered:</strong> <span class="mono">${esc(S.registeredDeviceId || "Another device")}</span></p>
             <p class="t-xs"><strong class="t-err">This Device:</strong> <span class="mono">${esc(S.user.deviceId)}</span></p>
           </div>
-          <button type="button" class="btn btn-primary btn-full" id="contactAdminBtn">Contact Admin (WhatsApp)</button>
+          <button type="button" class="btn btn-primary btn-full" id="contactAdminBtn">Contact Admin</button>
           <button type="button" class="btn btn-sm" id="backSigninBtn">← Switch Account</button>
         </div>
       `;
@@ -587,7 +615,7 @@
         <div class="t-center col gap-2">
           <div class="icon-box-lg icon-box-err">${SVG.ban}</div>
           <h1 class="t-h1">Access Disabled</h1>
-          <p class="t-xs">Your subscription or account access has been paused by the administrator.</p>
+          <p class="t-xs">Your account access has been paused by the administrator.</p>
           <button type="button" class="btn btn-primary btn-full" id="contactAdminBtn">Contact Support</button>
           <button type="button" class="btn btn-sm" id="backSigninBtn">← Back to Sign In</button>
         </div>
@@ -597,121 +625,140 @@
         <div class="t-center col gap-2">
           <div class="icon-box-lg">${SVG.lock}</div>
           <h1 class="t-h1">Reset Password</h1>
-          <p class="t-xs">Enter your registered email to receive a Firebase password reset link.</p>
+          <p class="t-xs">Enter your registered email to receive a password reset link.</p>
           <div class="field" style="text-align:left">
             <label for="resetEmail">Email Address</label>
-            <input id="resetEmail" type="email" class="input" value="${esc(S.user.email)}" />
+            <input id="resetEmail" type="email" class="input" value="${esc(S.user.email)}" placeholder="you@example.com" />
           </div>
-          <button type="button" class="btn btn-primary btn-full" id="sendResetBtn">Send Reset Link</button>
+          <button type="button" class="btn btn-primary btn-full" id="sendResetBtn" ${!fbLive ? "disabled" : ""}>Send Reset Link</button>
           <button type="button" class="btn btn-sm" id="backSigninBtn">← Back to Sign In</button>
         </div>
       `;
     }
 
     el.innerHTML = `
-      <div class="screen">
-        <div class="chips" style="flex-wrap:wrap;justify-content:center">
-          ${stateChips.map(([id, lbl]) => `<button type="button" class="chip ${st === id ? "active" : ""}" data-lstate="${id}">${lbl}</button>`).join("")}
-        </div>
+      <div class="screen" style="justify-content:center;padding-top:16px">
         <div class="card-lg col gap-3">${body}</div>
-        <p class="powered-note">Firebase Auth + Firestore Device Lock • Preview Build</p>
+        <p class="powered-note">Secured by Firebase Authentication</p>
       </div>
     `;
 
-    el.querySelectorAll("[data-lstate]").forEach((b) => {
-      b.onclick = () => { S.loginState = b.dataset.lstate; render(); };
-    });
+    const tabIn = el.querySelector("#tabSignIn");
+    const tabUp = el.querySelector("#tabSignUp");
+    if (tabIn) tabIn.onclick = () => { S.authMode = "signin"; render(); };
+    if (tabUp) tabUp.onclick = () => { S.authMode = "signup"; render(); };
     const cp = el.querySelector("#copyDevBtn");
     if (cp) cp.onclick = () => copyText(S.user.deviceId, "Device ID copied!");
     const gf = el.querySelector("#goForgotBtn");
     if (gf) gf.onclick = () => { S.loginState = "forgot"; render(); };
     const bs = el.querySelector("#backSigninBtn");
-    if (bs) bs.onclick = () => { S.loginState = "signin"; render(); };
+    if (bs) bs.onclick = async () => {
+      if (FB) await FB.signOut();
+      S.isAuthed = false;
+      S.user.uid = "";
+      S.loginState = "signin";
+      save();
+      render();
+    };
     const tp = el.querySelector("#togglePassBtn");
     if (tp) tp.onclick = () => {
       const inp = el.querySelector("#loginPass");
       inp.type = inp.type === "password" ? "text" : "password";
       tp.textContent = inp.type === "password" ? "Show" : "Hide";
     };
-    const enterApp = async (isGoogle) => {
-      const em = el.querySelector("#loginEmail");
-      const pw = el.querySelector("#loginPass");
-      const email = (em && em.value.trim()) || S.user.email;
-      const password = (pw && pw.value) || "";
-      S.user.email = email;
-      if (FB) S.user.deviceId = FB.getNativeDeviceId(S.user.deviceId);
-      S.loginState = "verifying";
-      save();
-      render();
 
-      if (FB && FB.isConfigured()) {
-        try {
-          const authRes = isGoogle
-            ? await FB.signInWithGoogle()
-            : await FB.signInWithEmail(email, password);
-          const u = authRes.user || {};
-          S.user.uid = u.uid || "live_uid";
-          S.user.email = u.email || email;
-          if (u.displayName) S.user.name = u.displayName;
-          const check = await FB.verifyAuthorizedDevice(S.user, S.user.deviceId);
-          if (check.status === "approved") {
-            S.isAuthed = true;
-            S.loginState = "signin";
-            save();
-            go("home");
-            toast("Signed in with Firebase!");
-          } else {
-            S.isAuthed = false;
-            S.loginState = check.status; // pending | mismatch | disabled
-            save();
-            render();
-          }
-        } catch (err) {
-          S.isAuthed = false;
-          S.loginState = "signin";
-          render();
-          toast((err && err.message) || "Firebase sign-in failed.");
-        }
+    const verifyAndEnter = async (userObj) => {
+      S.user.uid = userObj.uid || "";
+      S.user.email = userObj.email || S.user.email;
+      if (userObj.displayName) S.user.name = userObj.displayName;
+      S.user.deviceId = FB.getNativeDeviceId(S.user.deviceId);
+      const check = await FB.verifyAuthorizedDevice(S.user, S.user.deviceId);
+      if (check.status === "approved") {
+        S.isAuthed = true;
+        S.registeredDeviceId = "";
+        S.loginState = "signin";
+        save();
+        go("home");
+      } else {
+        S.isAuthed = false;
+        S.registeredDeviceId = check.registeredDeviceId || "";
+        S.loginState = check.status;
+        save();
+        render();
+      }
+    };
+
+    const doAuth = async (isGoogle) => {
+      if (!fbLive) {
+        toast("Add Firebase keys in firebase-config.js first.");
         return;
       }
-
-      S.isAuthed = true;
-      setTimeout(() => {
-        if (S.screen === "login" && S.loginState === "verifying") {
-          S.loginState = "signin";
-          go("home");
-        }
-      }, 650);
+      const em = el.querySelector("#loginEmail");
+      const pw = el.querySelector("#loginPass");
+      const nm = el.querySelector("#loginName");
+      const email = (em && em.value.trim()) || "";
+      const password = (pw && pw.value) || "";
+      if (!isGoogle && (!email || !password)) {
+        toast("Please enter your email and password.");
+        return;
+      }
+      if (!isGoogle && S.authMode === "signup" && password.length < 6) {
+        toast("Password must be at least 6 characters.");
+        return;
+      }
+      S.user.email = email || S.user.email;
+      if (nm && nm.value.trim()) S.user.name = nm.value.trim();
+      S.loginState = "verifying";
+      render();
+      try {
+        const res = isGoogle
+          ? await FB.signInWithGoogle()
+          : (S.authMode === "signup"
+            ? await FB.signUpWithEmail(email, password)
+            : await FB.signInWithEmail(email, password));
+        await verifyAndEnter(res.user);
+      } catch (err) {
+        S.isAuthed = false;
+        S.loginState = "signin";
+        render();
+        toast((err && err.message) || "Authentication failed.");
+      }
     };
+
     const lf = el.querySelector("#loginForm");
-    if (lf) lf.onsubmit = (e) => { e.preventDefault(); enterApp(false); };
+    if (lf) lf.onsubmit = (e) => { e.preventDefault(); doAuth(false); };
     const gb = el.querySelector("#googleLoginBtn");
-    if (gb) gb.onclick = () => enterApp(true);
-    const sv = el.querySelector("#skipVerifyBtn");
-    if (sv) sv.onclick = () => { S.loginState = "signin"; go("home"); };
+    if (gb) gb.onclick = () => doAuth(true);
+
     const rc = el.querySelector("#recheckBtn");
-    if (rc) rc.onclick = () => { S.isAuthed = true; S.loginState = "signin"; toast("Device approved!"); go("home"); };
+    if (rc) rc.onclick = async () => {
+      const cur = FB && FB.getCurrentUser();
+      if (!cur) { S.loginState = "signin"; render(); return; }
+      S.loginState = "verifying"; render();
+      try {
+        await verifyAndEnter(cur);
+      } catch (err) {
+        S.loginState = "pending"; render();
+        toast((err && err.message) || "Could not verify status.");
+      }
+    };
     const sd = el.querySelector("#shareDevBtn");
-    if (sd) sd.onclick = () => copyText(`Hi Admin, please approve my Parikshawala Device ID: ${S.user.deviceId} (${S.user.email})`, "Approval message copied!");
+    if (sd) sd.onclick = () => openAdminContact("wa");
     const ca = el.querySelector("#contactAdminBtn");
-    if (ca) ca.onclick = () => copyText(`Reset request for ${S.user.email} • New Device ID: ${S.user.deviceId}`, "Admin message copied!");
+    if (ca) ca.onclick = () => openAdminContact("wa");
     const sr = el.querySelector("#sendResetBtn");
     if (sr) sr.onclick = async () => {
       const rem = el.querySelector("#resetEmail");
-      const targetEmail = (rem && rem.value.trim()) || S.user.email;
-      if (FB && FB.isConfigured()) {
-        try {
-          await FB.sendPasswordReset(targetEmail);
-          toast("Password reset email sent!");
-        } catch (err) {
-          toast((err && err.message) || "Could not send reset email.");
-          return;
-        }
-      } else {
-        toast("Reset link sent (demo mode)!");
+      const targetEmail = (rem && rem.value.trim()) || "";
+      if (!targetEmail) { toast("Enter your email address."); return; }
+      try {
+        await FB.sendPasswordReset(targetEmail);
+        toast("Password reset email sent!");
+        S.loginState = "signin";
+        render();
+      } catch (err) {
+        toast((err && err.message) || "Could not send reset email.");
       }
-      S.loginState = "signin";
-      render();
     };
   }
 
@@ -794,7 +841,7 @@
             <button type="button" class="btn btn-primary" id="syncAllBtn">↻ Sync All</button>
             <button type="button" class="btn" id="testAllBtn">Test All Links</button>
           </div>
-          <button type="button" class="btn btn-danger btn-sm" id="clearCacheBtn">Clear Cache (Preview No-Data State)</button>
+          <button type="button" class="btn btn-danger btn-sm" id="clearCacheBtn">Clear Offline Cache</button>
         </div>
       </div>
     `;
@@ -1163,7 +1210,7 @@
             <div class="icon-box-lg">${SVG.cloudOff}</div>
             <h1 class="t-h1">${esc(t("noDataTitle"))}</h1>
             <p class="t-xs">${esc(t("noDataSub"))}</p>
-            <button type="button" class="btn btn-primary btn-lg btn-full" id="dlFirstPackBtn">↓ Download First Pack (Demo)</button>
+            <button type="button" class="btn btn-primary btn-lg btn-full" id="dlFirstPackBtn">↓ Download Starter Pack</button>
             <button type="button" class="btn btn-full" id="cfgLinksBtn">Configure Drive / API Links</button>
             <button type="button" class="btn btn-soft btn-full" id="quickCsvHomeBtn">Import Excel (.xlsx) / CSV File</button>
           </div>
@@ -1897,10 +1944,10 @@
           </div>
           <div class="row-between">
             <div>
-              <p class="t-h3">Backend Mode</p>
-              <p class="t-xs">${FB && FB.isConfigured() ? "Firebase Auth & Firestore active" : "Offline Demo (edit firebase-config.js)"}</p>
+              <p class="t-h3">Authentication</p>
+              <p class="t-xs">${FB && FB.isConfigured() ? "Firebase Auth & Firestore connected" : "Setup required (firebase-config.js)"}</p>
             </div>
-            <span class="badge ${FB && FB.isConfigured() ? "badge-ok" : "badge-warn"}">${FB && FB.isConfigured() ? "Live" : "Demo"}</span>
+            <span class="badge ${FB && FB.isConfigured() ? "badge-ok" : "badge-warn"}">${FB && FB.isConfigured() ? "Live" : "Setup"}</span>
           </div>
           <div class="row gap-2">
             <button type="button" class="btn btn-sm flex-1" id="profSourcesBtn">Sources &amp; Excel</button>
@@ -1936,7 +1983,7 @@
         ` : ""}
 
         <div class="grid-2">
-          <button type="button" class="btn btn-sm" id="resetDemoBtn">Reset Demo Data</button>
+          <button type="button" class="btn btn-sm" id="resetDemoBtn">Clear Local Data</button>
           <button type="button" class="btn btn-danger btn-sm" id="signOutBtn">Sign Out</button>
         </div>
       </div>
@@ -1964,16 +2011,16 @@
       }
     };
     el.querySelector("#profReportBtn").onclick = () => openReportModal(qView(S.questions[0]));
-    el.querySelector("#helpWA").onclick = () => copyText(`Hi Admin, need help with Parikshawala (Device: ${S.user.deviceId})`, "WhatsApp message copied!");
-    el.querySelector("#helpTG").onclick = () => copyText(`@parikshawala_admin • Device: ${S.user.deviceId}`, "Telegram handle copied!");
-    el.querySelector("#helpMail").onclick = () => copyText("support@parikshawala.in", "Support email copied!");
+    el.querySelector("#helpWA").onclick = () => openAdminContact("wa");
+    el.querySelector("#helpTG").onclick = () => openAdminContact("tg");
+    el.querySelector("#helpMail").onclick = () => openAdminContact("mail");
     el.querySelector("#resetDemoBtn").onclick = () => {
       localStorage.removeItem(STORE_KEY);
       S = defaultState();
       S.screen = "home";
       applyThemeAndFont();
       render();
-      toast("Demo data reset!");
+      toast("Local data cleared.");
     };
     el.querySelector("#signOutBtn").onclick = async () => {
       if (FB) await FB.signOut();
@@ -2326,7 +2373,7 @@
     el.innerHTML = `
       <div class="screen">
         <div class="hero-card t-center">
-          <p class="hero-kicker">${b.transport === "code" ? "Offline Challenge Ready" : "Live Quiz Room (Simulated Sync)"}</p>
+          <p class="hero-kicker">${b.transport === "code" ? "Offline Challenge Ready" : "Live Quiz Room"}</p>
           <p class="mono t-black" style="font-size:28px;letter-spacing:0.12em">${esc(b.roomCode)}</p>
           <p class="hero-sub">${esc(b.scope)} • ${b.qIds.length} Qs • ${b.timerSec ? b.timerSec + "s/Q" : "No Timer"}</p>
           <div class="row gap-2" style="justify-content:center">
@@ -2338,7 +2385,7 @@
         <div class="card col">
           <div class="row-between">
             <h2 class="t-h2">Players (${b.players.length}/${b.maxPlayers})</h2>
-            <button type="button" class="btn btn-soft btn-sm" id="lbAddFriendBtn">+ Simulate Friend</button>
+            
           </div>
           <div class="col">
             ${b.players.map((p) => `
@@ -2365,13 +2412,7 @@
 
     el.querySelector("#lbCopyBtn").onclick = () => copyText(b.roomCode, "Room code copied!");
     el.querySelector("#lbInviteBtn").onclick = () => { if (!FB || !FB.shareText(shareMsg, "Parikshawala Friendly Quiz")) copyText(shareMsg, "WhatsApp invite copied!"); };
-    el.querySelector("#lbAddFriendBtn").onclick = () => {
-      const names = ["Aman Kumar", "Priya Sharma", "Rohit Yadav", "Sneha Patel", "Vikram Singh"];
-      if (b.players.length >= b.maxPlayers) { toast("Room is full!"); return; }
-      const n = names[(b.players.length - 1) % names.length];
-      b.players.push({ id: "p_" + Date.now(), name: n, lang: b.players.length % 2 ? "HI" : "EN", score: 0, correct: 0, timeSec: 0, answered: 0, isMe: false });
-      save(); render();
-    };
+
     el.querySelector("#lbLeaveBtn").onclick = () => { b.stage = "setup"; save(); render(); };
     el.querySelector("#lbStartBtn").onclick = () => {
       if (b.transport === "live" && FB && FB.isConfigured()) {
@@ -2505,22 +2546,9 @@
         me.score += 100 + Math.max(0, (b.timerSec || 20) - spent) * 2;
       }
     }
-    // Sync live score to Firestore when configured; otherwise simulate friends in demo mode
+    // Sync live score to Firestore
     if (b.transport === "live" && FB && FB.isConfigured() && me) {
       FB.updateMyPlayerScore(b.roomCode, me).catch(() => {});
-    } else if (b.transport === "live") {
-      b.players.forEach((p, idx) => {
-        if (p.isMe) return;
-        const okChance = (idx % 2 === 0) ? 0.72 : 0.65;
-        const simOk = Math.random() < okChance;
-        const simSec = 5 + Math.floor(Math.random() * 14);
-        p.answered++;
-        p.timeSec += simSec;
-        if (simOk) {
-          p.correct++;
-          p.score += 100 + Math.max(0, (b.timerSec || 20) - simSec) * 2;
-        }
-      });
     }
     save(); render();
   }
@@ -2618,6 +2646,7 @@
 
   /* Main Render */
   function render() {
+    if (!isSessionValid()) S.screen = "login";
     applyThemeAndFont();
     renderChrome();
     const el = document.getElementById("appMain");
@@ -2635,41 +2664,7 @@
     else renderHome(el);
   }
 
-  /* Wire Preview Strip Controls */
-  function wirePreviewBar() {
-    document.querySelectorAll("[data-jump]").forEach((btn) => {
-      btn.onclick = () => {
-        const target = btn.dataset.jump;
-        if (target === "empty") {
-          S.hasData = false;
-          go("home", { allowHome: true });
-        } else if (target === "home") {
-          S.hasData = true;
-          S.folderPath = [];
-          go("home");
-        } else if (target === "friends") {
-          S.battle.stage = "setup";
-          go("friends");
-        } else if (target === "login") {
-          S.loginState = "signin";
-          go("login");
-        } else {
-          go(target);
-        }
-      };
-    });
 
-    const ft = document.getElementById("frameToggleBtn");
-    if (ft) ft.onclick = () => { S.wideFrame = !S.wideFrame; applyThemeAndFont(); save(); };
-
-    const bar = document.getElementById("reviewBar");
-    const hideBtn = document.getElementById("hideBarBtn");
-    const showBtn = document.getElementById("showBarBtn");
-    if (hideBtn && showBtn && bar) {
-      hideBtn.onclick = () => { bar.classList.add("hidden"); showBtn.classList.remove("hidden"); };
-      showBtn.onclick = () => { bar.classList.remove("hidden"); showBtn.classList.add("hidden"); };
-    }
-  }
 
   /* Auto-load adjacent questions.csv if served via HTTP (optional Drive pack upgrade) */
   function tryAutoLoadCsv() {
@@ -2699,7 +2694,43 @@
     }
   }
 
-  wirePreviewBar();
   render();
   tryAutoLoadCsv();
+  // Restore real Firebase Auth session automatically once firebase-config.js is configured
+  if (FB && FB.isConfigured()) {
+    FB.onAuthStateChanged(async (u) => {
+      if (!u) {
+        if (S.isAuthed) {
+          S.isAuthed = false;
+          S.user.uid = "";
+          S.loginState = "signin";
+          save();
+          render();
+        }
+        return;
+      }
+      S.user.uid = u.uid;
+      S.user.email = u.email || S.user.email;
+      if (u.displayName) S.user.name = u.displayName;
+      S.user.deviceId = FB.getNativeDeviceId(S.user.deviceId);
+      try {
+        const check = await FB.verifyAuthorizedDevice(S.user, S.user.deviceId);
+        if (check.status === "approved") {
+          S.isAuthed = true;
+          S.registeredDeviceId = "";
+          if (S.screen === "login") S.screen = "home";
+        } else {
+          S.isAuthed = false;
+          S.registeredDeviceId = check.registeredDeviceId || "";
+          S.loginState = check.status;
+          S.screen = "login";
+        }
+      } catch (_) {
+        S.isAuthed = false;
+        S.screen = "login";
+      }
+      save();
+      render();
+    });
+  }
 })();
