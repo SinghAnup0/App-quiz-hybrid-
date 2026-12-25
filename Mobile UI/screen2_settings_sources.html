@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screen 2: Settings &amp; Sources — Parikshawala UI</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-3xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- Review Controls (Not part of actual app UI) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+      <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">
+        UI Review • Screen 2: Settings (Multiple Drive / API Sources)
+      </span>
+      <div class="flex items-center gap-2">
+        <button id="frameToggle" type="button"
+          class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
+          Mobile Width (390px)
+        </button>
+        <span class="text-xs px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)]">
+          Drive-ready UI
+        </span>
+      </div>
+    </section>
+
+    <!-- App Preview Frame -->
+    <div id="appFrame" class="mx-auto transition-all duration-200 border border-[var(--border)] rounded-3xl overflow-hidden bg-[var(--background)] shadow-sm" style="max-width: 390px;">
+
+      <!-- App Sticky Navbar -->
+      <header class="bg-[var(--card)] border-b border-[var(--border)] px-3.5 h-14 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button type="button" id="backBtn" aria-label="Back"
+            class="w-8 h-8 rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] flex items-center justify-center shrink-0 cursor-pointer">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <div class="min-w-0 leading-tight">
+            <p id="t-pageTitle" class="text-sm font-bold truncate">Settings</p>
+            <p id="t-pageSub" class="text-xs text-[var(--muted-foreground)] truncate">Data Sources &amp; Offline Sync</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="fontDec" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">A-</button>
+            <button id="fontInc" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">A+</button>
+          </div>
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="langEn" type="button" class="px-2 h-7 rounded-md text-xs font-bold cursor-pointer">EN</button>
+            <button id="langHi" type="button" class="px-2 h-7 rounded-md text-xs font-bold cursor-pointer">HI</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Scrollable Body -->
+      <main class="px-3.5 py-4 space-y-4">
+
+        <!-- Section Header + Summary -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <h2 id="t-sourcesTitle" class="text-sm font-bold">Question Sources</h2>
+              <p id="t-sourcesSub" class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                Add one or more Google Drive links or API endpoints. Priority runs top to bottom.
+              </p>
+            </div>
+            <span id="sourceCountBadge" class="text-xs font-mono font-bold px-2 py-1 rounded-lg bg-[var(--secondary)] border border-[var(--border)] shrink-0">
+              3 active
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="addSourceBtn" type="button"
+              class="py-2.5 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-95 cursor-pointer flex items-center justify-center gap-1.5">
+              <span>＋</span>
+              <span id="t-addBtn">Add Link / API</span>
+            </button>
+            <button id="syncAllBtn" type="button"
+              class="py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-90 cursor-pointer flex items-center justify-center gap-1.5">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+              <span id="t-syncAll">Sync All</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Multiple Sources List -->
+        <section id="sourcesList" class="space-y-2.5"></section>
+
+        <!-- Offline & Storage Preferences -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <h3 id="t-offlineTitle" class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">
+            Sync &amp; Offline Storage
+          </h3>
+
+          <label class="flex items-center justify-between gap-3 py-1 cursor-pointer">
+            <div class="min-w-0">
+              <p id="t-wifiLabel" class="text-xs font-semibold">Download on Wi-Fi only</p>
+              <p id="t-wifiSub" class="text-xs text-[var(--muted-foreground)]">Avoid mobile data for large packs</p>
+            </div>
+            <input id="wifiOnlyToggle" type="checkbox" checked class="w-4 h-4 accent-[var(--primary)] shrink-0" />
+          </label>
+
+          <div class="h-px bg-[var(--border)]"></div>
+
+          <label class="flex items-center justify-between gap-3 py-1 cursor-pointer">
+            <div class="min-w-0">
+              <p id="t-autoSyncLabel" class="text-xs font-semibold">Auto-check updates on open</p>
+              <p id="t-autoSyncSub" class="text-xs text-[var(--muted-foreground)]">Downloads only when version changes</p>
+            </div>
+            <input id="autoSyncToggle" type="checkbox" checked class="w-4 h-4 accent-[var(--primary)] shrink-0" />
+          </label>
+
+          <div class="h-px bg-[var(--border)]"></div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span id="t-storageLabel" class="text-[var(--muted-foreground)] font-medium">Cached Offline Questions</span>
+              <span class="font-mono font-bold">14.2 MB</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
+              <div class="h-full bg-[var(--primary)] rounded-full" style="width: 34%"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="testAllBtn" type="button"
+                class="py-2 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
+                Test All Links
+              </button>
+              <button id="clearCacheBtn" type="button"
+                class="py-2 rounded-xl text-xs font-semibold border border-[var(--error)] text-[var(--error)] cursor-pointer"
+                style="background: color-mix(in srgb, var(--error) 8%, transparent);">
+                Clear Cache
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Add / Edit Source Modal (Inside Preview Frame) -->
+        <div id="sourceModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3"
+          style="background: rgba(0,0,0,0.45);">
+          <div class="w-full max-w-sm bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 space-y-3 shadow-lg">
+            <div class="flex items-center justify-between gap-2">
+              <h3 id="modalTitle" class="text-sm font-bold">Add Source</h3>
+              <button id="closeModalBtn" type="button"
+                class="w-7 h-7 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-bold cursor-pointer">✕</button>
+            </div>
+
+            <form id="sourceForm" class="space-y-2.5" novalidate>
+              <!-- Type Selector -->
+              <div class="grid grid-cols-2 gap-1.5 bg-[var(--secondary)] p-1 rounded-xl border border-[var(--border)]">
+                <button type="button" data-type="drive" class="type-btn py-1.5 rounded-lg text-xs font-semibold cursor-pointer">Google Drive</button>
+                <button type="button" data-type="api" class="type-btn py-1.5 rounded-lg text-xs font-semibold cursor-pointer">REST API</button>
+              </div>
+
+              <div class="space-y-1">
+                <label for="srcName" class="block text-xs font-semibold text-[var(--muted-foreground)]">Display Name</label>
+                <input id="srcName" type="text" placeholder="e.g. SSC Question Bank"
+                  class="w-full px-3 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+              </div>
+
+              <div class="space-y-1">
+                <label id="srcUrlLabel" for="srcUrl" class="block text-xs font-semibold text-[var(--muted-foreground)]">Google Drive Link or File ID</label>
+                <input id="srcUrl" type="text" placeholder="https://drive.google.com/file/d/... or File ID"
+                  class="w-full px-3 py-2 rounded-xl text-xs font-mono border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+                <p id="srcDetectHint" class="hidden text-xs text-[var(--success)] font-medium"></p>
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex items-center justify-between">
+                  <label id="srcKeyLabel" for="srcKey" class="block text-xs font-semibold text-[var(--muted-foreground)]">Drive API Key (Optional)</label>
+                  <button id="toggleKeyBtn" type="button" class="text-xs font-medium text-[var(--link)] cursor-pointer">Show</button>
+                </div>
+                <input id="srcKey" type="password" placeholder="Optional API key or token"
+                  class="w-full px-3 py-2 rounded-xl text-xs font-mono border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div class="space-y-1">
+                  <label for="srcLang" class="block text-xs font-semibold text-[var(--muted-foreground)]">Language</label>
+                  <select id="srcLang" class="w-full px-2.5 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                    <option value="both">EN + HI</option>
+                    <option value="en">EN only</option>
+                    <option value="hi">HI only</option>
+                  </select>
+                </div>
+                <div class="space-y-1">
+                  <label for="srcRole" class="block text-xs font-semibold text-[var(--muted-foreground)]">Behavior</label>
+                  <select id="srcRole" class="w-full px-2.5 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                    <option value="merge">Merge Packs</option>
+                    <option value="fallback">Backup Only</option>
+                  </select>
+                </div>
+              </div>
+
+              <p id="modalError" class="hidden text-xs font-medium text-[var(--error)] px-2.5 py-1.5 rounded-lg border border-[var(--error)]"></p>
+
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button id="cancelModalBtn" type="button" class="py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] cursor-pointer">Cancel</button>
+                <button id="saveSourceBtn" type="submit" class="py-2.5 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Save Source</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div id="toast" class="hidden text-center text-xs font-semibold px-3 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)]"></div>
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    const I18N = {
+      en: {
+        pageTitle: "Settings",
+        pageSub: "Data Sources & Offline Sync",
+        sourcesTitle: "Question Sources",
+        sourcesSub: "Add one or more Google Drive links or API endpoints. Priority runs top to bottom.",
+        addBtn: "Add Link / API",
+        syncAll: "Sync All",
+        offlineTitle: "Sync & Offline Storage",
+        wifiLabel: "Download on Wi-Fi only",
+        wifiSub: "Avoid mobile data for large packs",
+        autoSyncLabel: "Auto-check updates on open",
+        autoSyncSub: "Downloads only when version changes",
+        storageLabel: "Cached Offline Questions"
+      },
+      hi: {
+        pageTitle: "सेटिंग्स",
+        pageSub: "डेटा स्रोत और ऑफ़लाइन सिंक",
+        sourcesTitle: "प्रश्न स्रोत (लिंक / API)",
+        sourcesSub: "एक से अधिक Google Drive लिंक या API जोड़ें। प्राथमिकता ऊपर से नीचे चलती है।",
+        addBtn: "लिंक / API जोड़ें",
+        syncAll: "सभी सिंक करें",
+        offlineTitle: "सिंक और ऑफ़लाइन स्टोरेज",
+        wifiLabel: "केवल Wi-Fi पर डाउनलोड करें",
+        wifiSub: "बड़े पैक के लिए मोबाइल डेटा बचाएँ",
+        autoSyncLabel: "ऐप खुलने पर अपडेट जाँचें",
+        autoSyncSub: "केवल नया वर्ज़न होने पर डाउनलोड होगा",
+        storageLabel: "कैश्ड ऑफ़लाइन प्रश्न"
+      }
+    };
+
+    let sources = [
+      {
+        id: "s1",
+        name: "Main Polity & GS Pack",
+        type: "drive",
+        url: "https://drive.google.com/file/d/1A2b3C4d5E6f7G8h9I0jKLmNoPqRsTuVw/view",
+        hasKey: true,
+        lang: "both",
+        role: "merge",
+        enabled: true,
+        status: "synced",
+        lastSync: "Today, 08:42 AM",
+        itemsLabel: "1,240 MCQs"
+      },
+      {
+        id: "s2",
+        name: "Parikshawala Live API",
+        type: "api",
+        url: "https://api.parikshawala.example.com/get-data",
+        hasKey: true,
+        lang: "both",
+        role: "merge",
+        enabled: true,
+        status: "synced",
+        lastSync: "Today, 09:10 AM",
+        itemsLabel: "v1.0.2"
+      },
+      {
+        id: "s3",
+        name: "Current Affairs Backup",
+        type: "drive",
+        url: "1ZzYyXxWwVvUuTtSsRrQqPpOoNnMmLlKk",
+        hasKey: false,
+        lang: "hi",
+        role: "fallback",
+        enabled: false,
+        status: "pending",
+        lastSync: "Not synced yet",
+        itemsLabel: "Backup"
+      }
+    ];
+
+    let curLang = "en";
+    let fontIdx = 1;
+    let mobileFrame = true;
+    let editingId = null;
+    let formType = "drive";
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 2000);
+    }
+
+    function extractDriveId(input) {
+      const m1 = input.match(/\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+      if (m1) return m1[1];
+      const m2 = input.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      if (m2) return m2[1];
+      if (/^[a-zA-Z0-9_-]{20,}$/.test(input.trim())) return input.trim();
+      return null;
+    }
+
+    function statusStyle(status) {
+      if (status === "synced") return { text: "Synced", color: "var(--success)" };
+      if (status === "syncing") return { text: "Syncing...", color: "var(--primary)" };
+      if (status === "error") return { text: "Failed", color: "var(--error)" };
+      return { text: "Pending", color: "var(--warning)" };
+    }
+
+    function renderSources() {
+      const list = $("sourcesList");
+      list.innerHTML = "";
+      const activeCount = sources.filter((s) => s.enabled).length;
+      $("sourceCountBadge").textContent = `${activeCount} / ${sources.length} active`;
+
+      if (sources.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 text-center text-xs text-[var(--muted-foreground)]";
+        empty.textContent = "No sources configured yet. Tap \"Add Link / API\" to add a Google Drive file or REST API.";
+        list.appendChild(empty);
+        return;
+      }
+
+      sources.forEach((src, idx) => {
+        const card = document.createElement("article");
+        card.className = "bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5";
+        if (!src.enabled) card.style.opacity = "0.68";
+
+        // Row 1: Priority + Name + Toggle
+        const top = document.createElement("div");
+        top.className = "flex items-start justify-between gap-2";
+
+        const left = document.createElement("div");
+        left.className = "min-w-0 flex-1 space-y-1";
+
+        const badges = document.createElement("div");
+        badges.className = "flex items-center gap-1.5 flex-wrap";
+
+        const rank = document.createElement("span");
+        rank.className = "text-xs font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]";
+        rank.textContent = `#${idx + 1}`;
+
+        const typeBadge = document.createElement("span");
+        typeBadge.className = "text-xs font-semibold px-2 py-0.5 rounded-md border";
+        typeBadge.textContent = src.type === "drive" ? "Drive" : "API";
+        typeBadge.style.borderColor = src.type === "drive" ? "var(--warning)" : "var(--primary)";
+        typeBadge.style.color = src.type === "drive" ? "var(--warning)" : "var(--primary)";
+
+        const langBadge = document.createElement("span");
+        langBadge.className = "text-xs font-medium px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]";
+        langBadge.textContent = src.lang === "both" ? "EN+HI" : src.lang.toUpperCase();
+
+        const roleBadge = document.createElement("span");
+        roleBadge.className = "text-xs font-medium px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]";
+        roleBadge.textContent = src.role === "merge" ? "Merge" : "Backup";
+
+        badges.append(rank, typeBadge, langBadge, roleBadge);
+
+        const title = document.createElement("p");
+        title.className = "text-sm font-bold truncate";
+        title.textContent = src.name;
+
+        const url = document.createElement("p");
+        url.className = "text-xs font-mono text-[var(--muted-foreground)] truncate";
+        url.textContent = src.url;
+
+        left.append(badges, title, url);
+
+        // Enable checkbox toggle
+        const toggleWrap = document.createElement("label");
+        toggleWrap.className = "flex items-center gap-1 shrink-0 pt-0.5 cursor-pointer";
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = src.enabled;
+        chk.className = "w-4 h-4 accent-[var(--primary)] cursor-pointer";
+        chk.title = "Enable or disable source";
+        chk.addEventListener("change", () => {
+          src.enabled = chk.checked;
+          renderSources();
+          toast(src.enabled ? `${src.name} enabled` : `${src.name} paused`);
+        });
+        toggleWrap.appendChild(chk);
+
+        top.append(left, toggleWrap);
+
+        // Row 2: Status meta
+        const st = statusStyle(src.status);
+        const meta = document.createElement("div");
+        meta.className = "flex items-center justify-between gap-2 text-xs pt-2 border-t border-[var(--border)] flex-wrap";
+
+        const stSpan = document.createElement("span");
+        stSpan.className = "font-semibold";
+        stSpan.style.color = st.color;
+        stSpan.textContent = `● ${st.text}`;
+
+        const syncMeta = document.createElement("span");
+        syncMeta.className = "text-[var(--muted-foreground)] truncate";
+        syncMeta.textContent = `${src.lastSync} • ${src.hasKey ? "Key saved" : "No key"}`;
+
+        meta.append(stSpan, syncMeta);
+
+        // Row 3: Actions
+        const actions = document.createElement("div");
+        actions.className = "flex items-center justify-between gap-1.5 flex-wrap";
+
+        const moveGrp = document.createElement("div");
+        moveGrp.className = "flex items-center gap-1";
+
+        const upBtn = document.createElement("button");
+        upBtn.type = "button";
+        upBtn.className = "px-2 py-1 rounded-lg text-xs font-bold border border-[var(--border)] bg-[var(--secondary)] disabled:opacity-40 cursor-pointer";
+        upBtn.textContent = "↑";
+        upBtn.disabled = idx === 0;
+        upBtn.title = "Move priority up";
+        upBtn.addEventListener("click", () => {
+          [sources[idx - 1], sources[idx]] = [sources[idx], sources[idx - 1]];
+          renderSources();
+        });
+
+        const downBtn = document.createElement("button");
+        downBtn.type = "button";
+        downBtn.className = "px-2 py-1 rounded-lg text-xs font-bold border border-[var(--border)] bg-[var(--secondary)] disabled:opacity-40 cursor-pointer";
+        downBtn.textContent = "↓";
+        downBtn.disabled = idx === sources.length - 1;
+        downBtn.title = "Move priority down";
+        downBtn.addEventListener("click", () => {
+          [sources[idx + 1], sources[idx]] = [sources[idx], sources[idx + 1]];
+          renderSources();
+        });
+        moveGrp.append(upBtn, downBtn);
+
+        const btnGrp = document.createElement("div");
+        btnGrp.className = "flex items-center gap-1.5";
+
+        const testBtn = document.createElement("button");
+        testBtn.type = "button";
+        testBtn.className = "px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)] cursor-pointer";
+        testBtn.textContent = "Test";
+        testBtn.addEventListener("click", () => {
+          src.status = "syncing";
+          renderSources();
+          setTimeout(() => {
+            src.status = "synced";
+            src.lastSync = "Checked just now";
+            renderSources();
+            toast(`✓ ${src.name} reachable`);
+          }, 700);
+        });
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)] cursor-pointer";
+        editBtn.textContent = "Edit";
+        editBtn.addEventListener("click", () => openModal(src));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--error)] text-[var(--error)] cursor-pointer";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => {
+          sources = sources.filter((x) => x.id !== src.id);
+          renderSources();
+          toast("Source removed");
+        });
+
+        btnGrp.append(testBtn, editBtn, delBtn);
+        actions.append(moveGrp, btnGrp);
+
+        card.append(top, meta, actions);
+        list.appendChild(card);
+      });
+    }
+
+    function setFormType(t) {
+      formType = t;
+      document.querySelectorAll(".type-btn").forEach((b) => {
+        const active = b.dataset.type === t;
+        b.className = active
+          ? "type-btn py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "type-btn py-1.5 rounded-lg text-xs font-medium text-[var(--muted-foreground)] cursor-pointer";
+      });
+      $("srcUrlLabel").textContent = t === "drive" ? "Google Drive Link or File ID" : "API Endpoint URL (HTTPS)";
+      $("srcUrl").placeholder = t === "drive"
+        ? "https://drive.google.com/file/d/... or File ID"
+        : "https://your-server.com/api/get-data";
+      $("srcKeyLabel").textContent = t === "drive" ? "Drive API Key (Optional)" : "Bearer Token / API Key (Optional)";
+      updateDriveHint();
+    }
+
+    function updateDriveHint() {
+      const hint = $("srcDetectHint");
+      const val = $("srcUrl").value.trim();
+      if (formType === "drive" && val) {
+        const id = extractDriveId(val);
+        if (id) {
+          hint.textContent = `✓ Detected Drive File ID: ${id.slice(0, 18)}${id.length > 18 ? "…" : ""}`;
+          hint.classList.remove("hidden");
+          return;
+        }
+      }
+      hint.classList.add("hidden");
+    }
+
+    function openModal(src = null) {
+      editingId = src ? src.id : null;
+      $("modalTitle").textContent = src ? "Edit Source" : "Add Drive Link or API";
+      $("srcName").value = src ? src.name : "";
+      $("srcUrl").value = src ? src.url : "";
+      $("srcKey").value = "";
+      $("srcKey").placeholder = src && src.hasKey ? "Leave blank to keep saved key" : "Optional API key or token";
+      $("srcLang").value = src ? src.lang : "both";
+      $("srcRole").value = src ? src.role : "merge";
+      $("modalError").classList.add("hidden");
+      setFormType(src ? src.type : "drive");
+      $("sourceModal").classList.remove("hidden");
+    }
+
+    function closeModal() {
+      $("sourceModal").classList.add("hidden");
+    }
+
+    function applyLang(lang) {
+      curLang = lang;
+      const t = I18N[lang];
+      $("t-pageTitle").textContent = t.pageTitle;
+      $("t-pageSub").textContent = t.pageSub;
+      $("t-sourcesTitle").textContent = t.sourcesTitle;
+      $("t-sourcesSub").textContent = t.sourcesSub;
+      $("t-addBtn").textContent = t.addBtn;
+      $("t-syncAll").textContent = t.syncAll;
+      $("t-offlineTitle").textContent = t.offlineTitle;
+      $("t-wifiLabel").textContent = t.wifiLabel;
+      $("t-wifiSub").textContent = t.wifiSub;
+      $("t-autoSyncLabel").textContent = t.autoSyncLabel;
+      $("t-autoSyncSub").textContent = t.autoSyncSub;
+      $("t-storageLabel").textContent = t.storageLabel;
+
+      const enActive = lang === "en";
+      $("langEn").className = enActive
+        ? "px-2 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-2 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+      $("langHi").className = !enActive
+        ? "px-2 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-2 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+    }
+
+    // Events
+    $("addSourceBtn").addEventListener("click", () => openModal(null));
+    $("closeModalBtn").addEventListener("click", closeModal);
+    $("cancelModalBtn").addEventListener("click", closeModal);
+    $("srcUrl").addEventListener("input", updateDriveHint);
+    document.querySelectorAll(".type-btn").forEach((b) =>
+      b.addEventListener("click", () => setFormType(b.dataset.type))
+    );
+    $("toggleKeyBtn").addEventListener("click", () => {
+      const inp = $("srcKey");
+      const hidden = inp.type === "password";
+      inp.type = hidden ? "text" : "password";
+      $("toggleKeyBtn").textContent = hidden ? "Hide" : "Show";
+    });
+
+    $("sourceForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = $("srcName").value.trim();
+      const url = $("srcUrl").value.trim();
+      const key = $("srcKey").value.trim();
+      const err = $("modalError");
+
+      if (!name) {
+        err.textContent = "Please enter a display name.";
+        err.classList.remove("hidden");
+        return;
+      }
+      if (!url) {
+        err.textContent = "Please enter a Drive link, File ID, or HTTPS API URL.";
+        err.classList.remove("hidden");
+        return;
+      }
+      if (formType === "api" && !url.startsWith("https://")) {
+        err.textContent = "API endpoints must start with https://";
+        err.classList.remove("hidden");
+        return;
+      }
+
+      if (editingId) {
+        const idx = sources.findIndex((s) => s.id === editingId);
+        if (idx >= 0) {
+          sources[idx] = {
+            ...sources[idx],
+            name,
+            type: formType,
+            url,
+            hasKey: key ? true : sources[idx].hasKey,
+            lang: $("srcLang").value,
+            role: $("srcRole").value
+          };
+        }
+        toast("Source updated");
+      } else {
+        sources.push({
+          id: `s_${Date.now()}`,
+          name,
+          type: formType,
+          url,
+          hasKey: Boolean(key),
+          lang: $("srcLang").value,
+          role: $("srcRole").value,
+          enabled: true,
+          status: "pending",
+          lastSync: "Not synced yet",
+          itemsLabel: "New"
+        });
+        toast("Source added");
+      }
+
+      closeModal();
+      renderSources();
+    });
+
+    $("syncAllBtn").addEventListener("click", () => {
+      const enabled = sources.filter((s) => s.enabled);
+      if (enabled.length === 0) return toast("No active sources to sync");
+      enabled.forEach((s) => (s.status = "syncing"));
+      renderSources();
+      setTimeout(() => {
+        enabled.forEach((s) => {
+          s.status = "synced";
+          s.lastSync = "Just now";
+        });
+        renderSources();
+        toast(`✓ Synced ${enabled.length} source(s)`);
+      }, 950);
+    });
+
+    $("testAllBtn").addEventListener("click", () => toast(`✓ Testing ${sources.filter((s) => s.enabled).length} active link(s)...`));
+    $("clearCacheBtn").addEventListener("click", () => toast("Offline question cache cleared (preview)"));
+    $("backBtn").addEventListener("click", () => toast("Returns to previous screen"));
+
+    $("langEn").addEventListener("click", () => applyLang("en"));
+    $("langHi").addEventListener("click", () => applyLang("hi"));
+    $("fontDec").addEventListener("click", () => {
+      fontIdx = Math.max(0, fontIdx - 1);
+      $("t-sourcesSub").style.fontSize = ["12px", "12px", "14px"][fontIdx];
+    });
+    $("fontInc").addEventListener("click", () => {
+      fontIdx = Math.min(2, fontIdx + 1);
+      $("t-sourcesSub").style.fontSize = ["12px", "13px", "15px"][fontIdx];
+    });
+    $("frameToggle").addEventListener("click", () => {
+      mobileFrame = !mobileFrame;
+      $("appFrame").style.maxWidth = mobileFrame ? "390px" : "100%";
+      $("frameToggle").textContent = mobileFrame ? "Mobile Width (390px)" : "Full Width";
+    });
+
+    applyLang("en");
+    renderSources();
+  </script>
+</body>
+</html>

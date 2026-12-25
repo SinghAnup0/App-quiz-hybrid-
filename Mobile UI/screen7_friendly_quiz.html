@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screen 7: Friendly Quiz — Parikshawala UI</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    #appFrame[data-preview-theme="light"] {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --secondary: #f1f5f9;
+      --border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --placeholder: #94a3b8;
+      --primary: #4f46e5;
+      --primary-foreground: #ffffff;
+      --link: #4f46e5;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    #appFrame[data-preview-theme="dark"] {
+      --background: #0b0f19;
+      --card: #111827;
+      --secondary: #1e293b;
+      --border: #263244;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --primary: #6366f1;
+      --primary-foreground: #ffffff;
+      --link: #818cf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #f87171;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-4xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- Review Controls (Not part of actual app UI) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">
+          UI Review • Screen 7: Friendly Quiz (Multiplayer)
+        </span>
+        <div class="flex items-center gap-2">
+          <button id="frameToggle" type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
+            Mobile Width (390px)
+          </button>
+          <span class="text-xs px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)]">
+            Drive-ready UI
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button data-stage="setup" type="button" class="stage-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">1. Create / Join</button>
+        <button data-stage="lobby" type="button" class="stage-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">2. Room Lobby</button>
+        <button data-stage="play" type="button" class="stage-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">3. Live Quiz</button>
+        <button data-stage="podium" type="button" class="stage-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">4. Podium &amp; Compare</button>
+      </div>
+    </section>
+
+    <!-- App Preview Frame -->
+    <div id="appFrame" class="mx-auto transition-all duration-200 border border-[var(--border)] rounded-3xl overflow-hidden bg-[var(--background)] text-[var(--foreground)] shadow-sm" style="max-width: 390px;">
+
+      <!-- Sticky Navbar -->
+      <header class="bg-[var(--card)] border-b border-[var(--border)] px-3 h-14 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="backBtn" type="button" aria-label="Back"
+            class="w-8 h-8 rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] flex items-center justify-center shrink-0 cursor-pointer">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <div class="min-w-0 leading-tight">
+            <p id="headerTitle" class="text-xs font-bold truncate">Friendly Quiz</p>
+            <p id="headerSub" class="text-xs text-[var(--muted-foreground)] truncate">Challenge Friends</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="fontDec" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer">A-</button>
+            <button id="fontInc" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer">A+</button>
+          </div>
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="langEn" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold cursor-pointer">EN</button>
+            <button id="langHi" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold cursor-pointer">HI</button>
+          </div>
+          <button id="themeBtn" type="button" title="Toggle theme"
+            class="w-8 h-8 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)] flex items-center justify-center cursor-pointer">
+            <span id="themeIcon" class="text-xs">☾</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="px-3.5 py-4 space-y-3.5">
+
+        <!-- STAGE 1: CREATE / JOIN ROOM -->
+        <section id="stage-setup" class="space-y-3.5">
+          <!-- Join Existing Room -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+            <p id="t-joinTitle" class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Join Friend's Room</p>
+            <div class="flex items-center gap-2">
+              <input id="joinCodeInput" type="text" maxlength="8" placeholder="Enter code (e.g. PW4829)"
+                class="flex-1 min-w-0 px-3 py-2.5 rounded-xl text-xs font-mono font-bold uppercase border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+              <button id="joinRoomBtn" type="button"
+                class="px-4 py-2.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0 cursor-pointer">
+                Join
+              </button>
+            </div>
+          </div>
+
+          <!-- Create New Room -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3.5">
+            <div>
+              <h2 id="t-createTitle" class="text-sm font-bold">Create Friendly Quiz</h2>
+              <p id="t-createSub" class="text-xs text-[var(--muted-foreground)]">Everyone gets the exact same questions in real time.</p>
+            </div>
+
+            <!-- Question Mode Picker -->
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-[var(--muted-foreground)]">Question Selection</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-qmode="subject" class="qmode-btn py-2 px-1.5 rounded-xl text-xs font-semibold border text-center cursor-pointer">Subject</button>
+                <button type="button" data-qmode="chapter" class="qmode-btn py-2 px-1.5 rounded-xl text-xs font-semibold border text-center cursor-pointer">Chapter</button>
+                <button type="button" data-qmode="random" class="qmode-btn py-2 px-1.5 rounded-xl text-xs font-semibold border text-center cursor-pointer">Random</button>
+              </div>
+            </div>
+
+            <!-- Subject Dropdown -->
+            <div id="subjectField" class="space-y-1">
+              <label for="subjectSelect" class="block text-xs font-semibold text-[var(--muted-foreground)]">Subject</label>
+              <select id="subjectSelect" class="w-full px-3 py-2.5 rounded-xl text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="General Studies">General Studies (Polity, History, Geo)</option>
+                <option value="Reasoning & Logic">Reasoning &amp; Logic</option>
+                <option value="Quantitative Aptitude">Quantitative Aptitude</option>
+                <option value="Current Affairs 2026">Current Affairs 2026</option>
+              </select>
+            </div>
+
+            <!-- Chapter Dropdown (shown in chapter mode) -->
+            <div id="chapterField" class="hidden space-y-1">
+              <label for="chapterSelect" class="block text-xs font-semibold text-[var(--muted-foreground)]">Chapter / Topic</label>
+              <select id="chapterSelect" class="w-full px-3 py-2.5 rounded-xl text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="Fundamental Rights">Polity • Fundamental Rights</option>
+                <option value="Directive Principles (DPSP)">Polity • Directive Principles (DPSP)</option>
+                <option value="Revolt of 1857">History • Revolt of 1857</option>
+                <option value="Rivers & Drainage">Geography • Rivers &amp; Drainage</option>
+              </select>
+            </div>
+
+            <!-- Random Hint -->
+            <div id="randomHint" class="hidden rounded-xl bg-[var(--secondary)] border border-[var(--border)] p-3 text-xs text-[var(--muted-foreground)]">
+              Shuffles questions across all subjects and shares one room seed so every friend plays the exact same set.
+            </div>
+
+            <!-- Count, Timer, Players -->
+            <div class="grid grid-cols-3 gap-2">
+              <div class="space-y-1">
+                <label for="qCountSelect" class="block text-xs font-semibold text-[var(--muted-foreground)]">Questions</label>
+                <select id="qCountSelect" class="w-full px-2 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                  <option value="5">5 Qs</option>
+                  <option value="10" selected>10 Qs</option>
+                  <option value="20">20 Qs</option>
+                  <option value="30">30 Qs</option>
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label for="timerSelect" class="block text-xs font-semibold text-[var(--muted-foreground)]">Timer / Q</label>
+                <select id="timerSelect" class="w-full px-2 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                  <option value="15">15 sec</option>
+                  <option value="30" selected>30 sec</option>
+                  <option value="45">45 sec</option>
+                  <option value="0">None</option>
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label for="maxPlayersSelect" class="block text-xs font-semibold text-[var(--muted-foreground)]">Players</label>
+                <select id="maxPlayersSelect" class="w-full px-2 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                  <option value="2">Up to 2</option>
+                  <option value="5" selected>Up to 5</option>
+                  <option value="10">Up to 10</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="flex items-center justify-between gap-2 text-xs cursor-pointer">
+              <span class="text-[var(--muted-foreground)]">Allow each player to switch EN / HI</span>
+              <input type="checkbox" checked class="w-4 h-4 accent-[var(--primary)]" />
+            </label>
+
+            <button id="createRoomBtn" type="button"
+              class="w-full py-3 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-95 cursor-pointer">
+              Create Room &amp; Get Code →
+            </button>
+          </div>
+        </section>
+
+        <!-- STAGE 2: ROOM LOBBY -->
+        <section id="stage-lobby" class="hidden space-y-3">
+          <div class="rounded-2xl p-4 bg-[var(--primary)] text-[var(--primary-foreground)] text-center space-y-2.5">
+            <p class="text-xs font-semibold uppercase tracking-wider opacity-85">Room Code</p>
+            <p id="lobbyCode" class="text-2xl font-mono font-bold tracking-widest">PW4829</p>
+            <p id="lobbyMeta" class="text-xs opacity-90">Fundamental Rights • 5 Qs • 30s/Q</p>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="copyCodeBtn" type="button" class="py-2 rounded-xl text-xs font-bold cursor-pointer"
+                style="background: rgba(255,255,255,0.2); color: #fff;">
+                Copy Code
+              </button>
+              <button id="inviteBtn" type="button" class="py-2 rounded-xl text-xs font-bold cursor-pointer"
+                style="background: #fff; color: var(--primary);">
+                Share Invite
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Players Joined</span>
+              <span id="lobbyCount" class="font-mono font-bold">3 / 5</span>
+            </div>
+
+            <div id="lobbyPlayers" class="space-y-2"></div>
+
+            <button id="addFriendSimBtn" type="button"
+              class="w-full py-2 rounded-xl text-xs font-semibold border border-dashed border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+              + Simulate Friend Joining
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="leaveLobbyBtn" type="button"
+              class="py-3 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] cursor-pointer">
+              Leave Room
+            </button>
+            <button id="startBattleBtn" type="button"
+              class="py-3 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Start Quiz →
+            </button>
+          </div>
+        </section>
+
+        <!-- STAGE 3: LIVE BATTLE QUIZ -->
+        <section id="stage-play" class="hidden space-y-3">
+          <!-- Live Mini-Leaderboard Strip -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold tabular-nums" id="battleCounter">Q 1 / 4</span>
+              <span class="font-semibold text-[var(--muted-foreground)]" id="answeredCount">3/4 answered</span>
+              <span id="battleTimer" class="font-mono font-bold px-2 py-0.5 rounded-lg border border-[var(--warning)] text-[var(--warning)] tabular-nums">
+                24s
+              </span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+              <div id="battleTimerBar" class="h-full bg-[var(--primary)] transition-all duration-300" style="width: 80%"></div>
+            </div>
+            <div id="miniBoard" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+          </div>
+
+          <!-- Shared Question Card -->
+          <article class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span id="battleExamTag" class="px-2 py-0.5 rounded-md font-bold uppercase border border-[var(--primary)] text-[var(--primary)]"
+                style="background: color-mix(in srgb, var(--primary) 10%, transparent);">
+                SSC CGL 2023
+              </span>
+              <span class="text-[var(--muted-foreground)]">Same Q for all players</span>
+            </div>
+
+            <h2 id="battleQuestion" class="text-sm font-bold leading-snug">Loading...</h2>
+            <div id="battleOptions" class="space-y-2"></div>
+          </article>
+
+          <!-- Footer Action -->
+          <div class="flex items-center justify-between gap-2">
+            <button id="quitBattleBtn" type="button"
+              class="px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] cursor-pointer">
+              Exit
+            </button>
+            <button id="battleNextBtn" type="button"
+              class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Next Question →
+            </button>
+          </div>
+        </section>
+
+        <!-- STAGE 4: FINAL PODIUM & COMPARE -->
+        <section id="stage-podium" class="hidden space-y-3.5">
+          <!-- Podium Top 3 -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 space-y-4 text-center">
+            <div class="space-y-0.5">
+              <p class="text-xs font-bold uppercase tracking-wide text-[var(--primary)]">Match Complete</p>
+              <h2 class="text-base font-bold">Friendly Quiz Standings</h2>
+              <p id="podiumMeta" class="text-xs text-[var(--muted-foreground)]">Room PW4829 • 4 Players</p>
+            </div>
+
+            <div id="podiumGrid" class="grid grid-cols-3 gap-2 items-end pt-2"></div>
+          </div>
+
+          <!-- Full Leaderboard -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2">
+            <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Full Scorecard</p>
+            <div id="fullBoard" class="space-y-2"></div>
+          </div>
+
+          <!-- Question-by-Question Compare -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+            <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Question Comparison</p>
+            <div id="compareList" class="space-y-2 text-xs"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="shareScoreBtn" type="button"
+              class="py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] cursor-pointer">
+              Share Results
+            </button>
+            <button id="rematchBtn" type="button"
+              class="py-2.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Rematch ↻
+            </button>
+          </div>
+        </section>
+
+        <div id="toast" class="hidden text-center text-xs font-semibold px-3 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)]"></div>
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    const BATTLE_QS = {
+      en: [
+        {
+          Exam: "SSC CGL 2023",
+          Question: "Which Article abolishes 'Untouchability' in India?",
+          Options: { A: "Article 14", B: "Article 15", C: "Article 17", D: "Article 21" },
+          Answer: "C",
+          roomPct: 100
+        },
+        {
+          Exam: "UPSC Prelims",
+          Question: "Right to Education (Article 21A) was added by which Amendment?",
+          Options: { A: "42nd Amendment", B: "44th Amendment", C: "73rd Amendment", D: "86th Amendment" },
+          Answer: "D",
+          roomPct: 75
+        },
+        {
+          Exam: "RRB NTPC",
+          Question: "Which writ prevents a lower court from exceeding its jurisdiction?",
+          Options: { A: "Mandamus", B: "Prohibition", C: "Habeas Corpus", D: "Quo Warranto" },
+          Answer: "B",
+          roomPct: 50
+        },
+        {
+          Exam: "SSC CHSL",
+          Question: "Which Article is called the 'Heart and Soul of the Constitution'?",
+          Options: { A: "Article 19", B: "Article 21", C: "Article 32", D: "Article 44" },
+          Answer: "C",
+          roomPct: 75
+        }
+      ],
+      hi: [
+        {
+          Exam: "SSC CGL 2023",
+          Question: "भारत में कौन सा अनुच्छेद 'अस्पृश्यता' का अंत करता है?",
+          Options: { A: "अनुच्छेद 14", B: "अनुच्छेद 15", C: "अनुच्छेद 17", D: "अनुच्छेद 21" },
+          Answer: "C",
+          roomPct: 100
+        },
+        {
+          Exam: "UPSC Prelims",
+          Question: "शिक्षा का अधिकार (अनुच्छेद 21A) किस संशोधन द्वारा जोड़ा गया?",
+          Options: { A: "42वाँ संशोधन", B: "44वाँ संशोधन", C: "73वाँ संशोधन", D: "86वाँ संशोधन" },
+          Answer: "D",
+          roomPct: 75
+        },
+        {
+          Exam: "RRB NTPC",
+          Question: "निचली अदालत को अधिकार क्षेत्र से बाहर जाने से रोकने हेतु कौन सी रिट है?",
+          Options: { A: "परमादेश", B: "प्रतिषेध", C: "बंदी प्रत्यक्षीकरण", D: "अधिकार पृच्छा" },
+          Answer: "B",
+          roomPct: 50
+        },
+        {
+          Exam: "SSC CHSL",
+          Question: "किस अनुच्छेद को 'संविधान की हृदय और आत्मा' कहा गया है?",
+          Options: { A: "अनुच्छेद 19", B: "अनुच्छेद 21", C: "अनुच्छेद 32", D: "अनुच्छेद 44" },
+          Answer: "C",
+          roomPct: 75
+        }
+      ]
+    };
+
+    let players = [
+      { id: "me", name: "You", initials: "RS", host: true, ready: true, score: 20, avgSec: 8, isMe: true },
+      { id: "p2", name: "Aman Verma", initials: "AV", host: false, ready: true, score: 30, avgSec: 9, isMe: false },
+      { id: "p3", name: "Priya Singh", initials: "PS", host: false, ready: true, score: 20, avgSec: 11, isMe: false }
+    ];
+
+    let state = {
+      stage: "setup",
+      lang: "en",
+      dark: false,
+      qMode: "chapter", // subject | chapter | random
+      qIdx: 0,
+      myAnswers: {},
+      timeLeft: 30,
+      fontIdx: 1,
+      mobileFrame: true,
+      roomCode: "PW4829"
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 1800);
+    }
+
+    function setStage(s) {
+      state.stage = s;
+      ["setup", "lobby", "play", "podium"].forEach((k) => $(`stage-${k}`).classList.toggle("hidden", k !== s));
+      document.querySelectorAll(".stage-pill").forEach((b) => {
+        const active = b.dataset.stage === s;
+        b.className = active
+          ? "stage-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "stage-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer";
+      });
+      if (s === "lobby") renderLobby();
+      if (s === "play") renderPlay();
+      if (s === "podium") renderPodium();
+    }
+
+    function setQMode(m) {
+      state.qMode = m;
+      document.querySelectorAll(".qmode-btn").forEach((b) => {
+        const active = b.dataset.qmode === m;
+        b.style.borderColor = active ? "var(--primary)" : "var(--border)";
+        b.style.background = active ? "color-mix(in srgb, var(--primary) 12%, transparent)" : "var(--background)";
+        b.style.color = active ? "var(--primary)" : "var(--foreground)";
+      });
+      $("subjectField").classList.toggle("hidden", m === "random");
+      $("chapterField").classList.toggle("hidden", m !== "chapter");
+      $("randomHint").classList.toggle("hidden", m !== "random");
+    }
+
+    function renderLobby() {
+      const topic = state.qMode === "random"
+        ? "Random Mix"
+        : state.qMode === "chapter"
+        ? $("chapterSelect").value
+        : $("subjectSelect").value;
+      const timerVal = Number($("timerSelect").value);
+      $("lobbyCode").textContent = state.roomCode;
+      $("lobbyMeta").textContent = `${topic} • ${$("qCountSelect").value} Qs • ${timerVal ? `${timerVal}s/Q` : "No Timer"}`;
+      $("lobbyCount").textContent = `${players.length} / ${$("maxPlayersSelect").value}`;
+
+      const list = $("lobbyPlayers");
+      list.innerHTML = "";
+      players.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--secondary)]";
+
+        const left = document.createElement("div");
+        left.className = "flex items-center gap-2.5 min-w-0";
+        const av = document.createElement("div");
+        av.className = "w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0";
+        av.style.background = p.isMe ? "var(--primary)" : "var(--card)";
+        av.style.color = p.isMe ? "var(--primary-foreground)" : "var(--foreground)";
+        av.textContent = p.initials;
+
+        const name = document.createElement("p");
+        name.className = "text-xs font-bold truncate";
+        name.textContent = p.host ? `${p.name} (Host)` : p.name;
+        left.append(av, name);
+
+        const badge = document.createElement("span");
+        badge.className = "text-xs font-semibold px-2 py-0.5 rounded-md border shrink-0";
+        badge.textContent = p.ready ? "Ready" : "Joining...";
+        badge.style.color = p.ready ? "var(--success)" : "var(--warning)";
+        badge.style.borderColor = p.ready ? "var(--success)" : "var(--warning)";
+        row.append(left, badge);
+        list.appendChild(row);
+      });
+    }
+
+    function renderPlay() {
+      const qs = BATTLE_QS[state.lang];
+      const q = qs[state.qIdx];
+      const picked = state.myAnswers[state.qIdx];
+
+      $("battleCounter").textContent = `Q ${state.qIdx + 1} / ${qs.length}`;
+      $("answeredCount").textContent = picked ? `${players.length}/${players.length} answered` : `${Math.max(1, players.length - 1)}/${players.length} answered`;
+      $("battleTimer").textContent = `${state.timeLeft}s`;
+      $("battleTimerBar").style.width = `${Math.max(10, Math.round((state.timeLeft / 30) * 100))}%`;
+
+      // Mini leaderboard
+      const sorted = players.slice().sort((a, b) => b.score - a.score);
+      const mb = $("miniBoard");
+      mb.innerHTML = "";
+      sorted.forEach((p, idx) => {
+        const chip = document.createElement("div");
+        chip.className = "px-2.5 py-1 rounded-lg border text-xs whitespace-nowrap flex items-center gap-1.5 shrink-0";
+        chip.style.borderColor = p.isMe ? "var(--primary)" : "var(--border)";
+        chip.style.background = p.isMe ? "color-mix(in srgb, var(--primary) 12%, transparent)" : "var(--secondary)";
+        chip.textContent = `#${idx + 1} ${p.name.split(" ")[0]} • ${p.score}`;
+        mb.appendChild(chip);
+      });
+
+      $("battleExamTag").textContent = q.Exam;
+      $("battleQuestion").textContent = q.Question;
+      $("battleQuestion").style.fontSize = ["13px", "14.5px", "16.5px"][state.fontIdx];
+
+      const box = $("battleOptions");
+      box.innerHTML = "";
+      ["A", "B", "C", "D"].forEach((ch) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "w-full text-left p-3 rounded-2xl border flex items-center justify-between gap-2.5 cursor-pointer";
+        let bg = "var(--background)", bd = "var(--border)", mark = "";
+
+        if (picked) {
+          btn.disabled = true;
+          if (ch === q.Answer) {
+            bg = "color-mix(in srgb, var(--success) 14%, transparent)";
+            bd = "var(--success)";
+            mark = "✓";
+          } else if (ch === picked) {
+            bg = "color-mix(in srgb, var(--error) 14%, transparent)";
+            bd = "var(--error)";
+            mark = "✕";
+          } else {
+            btn.style.opacity = "0.55";
+          }
+        }
+
+        btn.style.background = bg;
+        btn.style.borderColor = bd;
+
+        const left = document.createElement("div");
+        left.className = "flex items-center gap-2.5 min-w-0";
+        const badge = document.createElement("span");
+        badge.className = "w-6 h-6 rounded-lg bg-[var(--secondary)] text-xs font-bold flex items-center justify-center shrink-0";
+        badge.textContent = ch;
+        const lbl = document.createElement("span");
+        lbl.className = "text-xs font-medium leading-snug";
+        lbl.textContent = q.Options[ch];
+        left.append(badge, lbl);
+        btn.appendChild(left);
+
+        if (mark) {
+          const m = document.createElement("span");
+          m.className = "text-xs font-bold shrink-0";
+          m.textContent = mark;
+          btn.appendChild(m);
+        }
+
+        btn.addEventListener("click", () => {
+          state.myAnswers[state.qIdx] = ch;
+          const me = players.find((x) => x.isMe);
+          if (me && ch === q.Answer) me.score += 10;
+          // Simulate friend scoring slightly differently
+          players.forEach((p, i) => {
+            if (!p.isMe && (state.qIdx + i) % 2 === 0) p.score += 10;
+          });
+          renderPlay();
+        });
+        box.appendChild(btn);
+      });
+
+      $("battleNextBtn").textContent = state.qIdx === qs.length - 1 ? "Finish & View Podium →" : "Next Question →";
+    }
+
+    function renderPodium() {
+      const sorted = players.slice().sort((a, b) => b.score - a.score || a.avgSec - b.avgSec);
+      $("podiumMeta").textContent = `Room ${state.roomCode} • ${players.length} Players`;
+
+      const order = [sorted[1], sorted[0], sorted[2]].filter(Boolean);
+      const heights = ["72px", "96px", "60px"];
+      const ranks = [sorted[1] ? "#2" : "", "#1", "#3"];
+      const grid = $("podiumGrid");
+      grid.innerHTML = "";
+      order.forEach((p, idx) => {
+        const col = document.createElement("div");
+        col.className = "flex flex-col items-center gap-1";
+        const av = document.createElement("div");
+        av.className = "w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold border";
+        av.style.background = idx === 1 ? "var(--primary)" : "var(--secondary)";
+        av.style.color = idx === 1 ? "var(--primary-foreground)" : "var(--foreground)";
+        av.style.borderColor = idx === 1 ? "var(--primary)" : "var(--border)";
+        av.textContent = p.initials;
+
+        const nm = document.createElement("p");
+        nm.className = "text-xs font-bold truncate max-w-full";
+        nm.textContent = p.name.split(" ")[0];
+
+        const bar = document.createElement("div");
+        bar.className = "w-full rounded-t-xl flex flex-col items-center justify-center text-xs font-bold";
+        bar.style.height = heights[idx];
+        bar.style.background = idx === 1 ? "var(--primary)" : "var(--secondary)";
+        bar.style.color = idx === 1 ? "var(--primary-foreground)" : "var(--foreground)";
+        bar.textContent = `${ranks[idx]} • ${p.score}`;
+
+        col.append(av, nm, bar);
+        grid.appendChild(col);
+      });
+
+      const full = $("fullBoard");
+      full.innerHTML = "";
+      sorted.forEach((p, idx) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs";
+        row.style.borderColor = p.isMe ? "var(--primary)" : "var(--border)";
+        row.style.background = p.isMe ? "color-mix(in srgb, var(--primary) 10%, transparent)" : "var(--secondary)";
+        const left = document.createElement("span");
+        left.className = "font-bold truncate";
+        left.textContent = `#${idx + 1}  ${p.name}`;
+        const right = document.createElement("span");
+        right.className = "font-mono font-semibold shrink-0";
+        right.textContent = `${p.score} pts • ${p.avgSec}s/Q`;
+        row.append(left, right);
+        full.appendChild(row);
+      });
+
+      const cmp = $("compareList");
+      cmp.innerHTML = "";
+      BATTLE_QS[state.lang].forEach((q, idx) => {
+        const my = state.myAnswers[idx];
+        const ok = my === q.Answer;
+        const row = document.createElement("div");
+        row.className = "pb-2 border-b border-[var(--border)] last:border-0 last:pb-0 space-y-1";
+        const top = document.createElement("div");
+        top.className = "flex items-center justify-between gap-2";
+        const qLbl = document.createElement("span");
+        qLbl.className = "font-semibold truncate";
+        qLbl.textContent = `Q${idx + 1}: ${q.Question}`;
+        const res = document.createElement("span");
+        res.className = "font-bold shrink-0";
+        res.style.color = !my ? "var(--warning)" : ok ? "var(--success)" : "var(--error)";
+        res.textContent = !my ? "Skip" : ok ? "✓ You" : "✕ You";
+        top.append(qLbl, res);
+
+        const barRow = document.createElement("div");
+        barRow.className = "flex items-center gap-2 text-[var(--muted-foreground)]";
+        const track = document.createElement("div");
+        track.className = "flex-1 h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden";
+        const fill = document.createElement("div");
+        fill.className = "h-full bg-[var(--success)] rounded-full";
+        fill.style.width = `${q.roomPct}%`;
+        track.appendChild(fill);
+        const pct = document.createElement("span");
+        pct.className = "font-mono shrink-0";
+        pct.textContent = `${q.roomPct}% room got it`;
+        barRow.append(track, pct);
+
+        row.append(top, barRow);
+        cmp.appendChild(row);
+      });
+    }
+
+    function applyLang(lang) {
+      state.lang = lang;
+      $("headerTitle").textContent = lang === "hi" ? "फ़्रेंडली क्विज़" : "Friendly Quiz";
+      $("headerSub").textContent = lang === "hi" ? "दोस्तों को चुनौती दें" : "Challenge Friends";
+      $("t-joinTitle").textContent = lang === "hi" ? "दोस्त के रूम में जुड़ें" : "Join Friend's Room";
+      $("t-createTitle").textContent = lang === "hi" ? "नया फ़्रेंडली क्विज़ बनाएँ" : "Create Friendly Quiz";
+      $("t-createSub").textContent = lang === "hi" ? "सभी को एक ही प्रश्न रियल टाइम में मिलेंगे।" : "Everyone gets the exact same questions in real time.";
+      const enActive = lang === "en";
+      $("langEn").className = enActive
+        ? "px-1.5 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+      $("langHi").className = !enActive
+        ? "px-1.5 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+      if (state.stage === "play") renderPlay();
+      if (state.stage === "podium") renderPodium();
+    }
+
+    // Events
+    document.querySelectorAll(".stage-pill").forEach((b) => b.addEventListener("click", () => setStage(b.dataset.stage)));
+    document.querySelectorAll(".qmode-btn").forEach((b) => b.addEventListener("click", () => setQMode(b.dataset.qmode)));
+
+    $("createRoomBtn").addEventListener("click", () => {
+      state.roomCode = `PW${Math.floor(1000 + Math.random() * 8999)}`;
+      setStage("lobby");
+      toast(`Room ${state.roomCode} created`);
+    });
+    $("joinRoomBtn").addEventListener("click", () => {
+      const c = $("joinCodeInput").value.trim().toUpperCase();
+      if (!c) return toast("Enter a room code first");
+      state.roomCode = c;
+      setStage("lobby");
+      toast(`Joined room ${c}`);
+    });
+    $("copyCodeBtn").addEventListener("click", () => toast(`Copied code ${state.roomCode}`));
+    $("inviteBtn").addEventListener("click", () => toast("Opens WhatsApp / Share sheet"));
+    $("addFriendSimBtn").addEventListener("click", () => {
+      const names = ["Rohit Kumar", "Neha Patel", "Vikram Yadav", "Ananya Das"];
+      if (players.length >= Number($("maxPlayersSelect").value)) return toast("Room is full!");
+      const nm = names[(players.length - 1) % names.length];
+      players.push({
+        id: `p_${Date.now()}`,
+        name: nm,
+        initials: nm.split(" ").map((w) => w[0]).join(""),
+        host: false,
+        ready: true,
+        score: 10,
+        avgSec: 10,
+        isMe: false
+      });
+      renderLobby();
+      toast(`${nm} joined!`);
+    });
+    $("leaveLobbyBtn").addEventListener("click", () => setStage("setup"));
+    $("startBattleBtn").addEventListener("click", () => {
+      state.qIdx = 0;
+      state.myAnswers = {};
+      players.forEach((p) => (p.score = 0));
+      setStage("play");
+    });
+    $("battleNextBtn").addEventListener("click", () => {
+      if (state.qIdx < BATTLE_QS[state.lang].length - 1) {
+        state.qIdx += 1;
+        state.timeLeft = 28;
+        renderPlay();
+      } else {
+        setStage("podium");
+      }
+    });
+    $("quitBattleBtn").addEventListener("click", () => setStage("setup"));
+    $("rematchBtn").addEventListener("click", () => {
+      state.qIdx = 0;
+      state.myAnswers = {};
+      players.forEach((p) => (p.score = 0));
+      setStage("play");
+      toast("New rematch started!");
+    });
+    $("shareScoreBtn").addEventListener("click", () => toast("Shares scorecard image/text"));
+    $("backBtn").addEventListener("click", () => setStage(state.stage === "setup" ? "setup" : "setup"));
+
+    $("langEn").addEventListener("click", () => applyLang("en"));
+    $("langHi").addEventListener("click", () => applyLang("hi"));
+    $("themeBtn").addEventListener("click", () => {
+      state.dark = !state.dark;
+      $("appFrame").setAttribute("data-preview-theme", state.dark ? "dark" : "light");
+      $("themeIcon").textContent = state.dark ? "☀" : "☾";
+    });
+    $("fontDec").addEventListener("click", () => { state.fontIdx = Math.max(0, state.fontIdx - 1); if (state.stage === "play") renderPlay(); });
+    $("fontInc").addEventListener("click", () => { state.fontIdx = Math.min(2, state.fontIdx + 1); if (state.stage === "play") renderPlay(); });
+    $("frameToggle").addEventListener("click", () => {
+      state.mobileFrame = !state.mobileFrame;
+      $("appFrame").style.maxWidth = state.mobileFrame ? "390px" : "100%";
+      $("frameToggle").textContent = state.mobileFrame ? "Mobile Width (390px)" : "Full Width";
+    });
+
+    // Init
+    setQMode("chapter");
+    applyLang("en");
+    setStage("setup");
+  </script>
+</body>
+</html>

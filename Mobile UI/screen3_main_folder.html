@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screen 3: Main Folder Page — Parikshawala UI</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-4xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- Review Controls (Not part of actual app UI) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">
+          UI Review • Screen 3: Main Folder Page
+        </span>
+        <div class="flex items-center gap-2">
+          <button id="frameToggle" type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
+            Mobile Width (390px)
+          </button>
+          <span class="text-xs px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)]">
+            Drive-ready UI
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button id="jumpHome" type="button" class="jump-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">1. Root Folders</button>
+        <button id="jumpFolder" type="button" class="jump-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">2. Inside Folder (Files)</button>
+        <button id="jumpFile" type="button" class="jump-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">3. Inside File (Chapters)</button>
+      </div>
+    </section>
+
+    <!-- App Preview Frame -->
+    <div id="appFrame" class="mx-auto transition-all duration-200 border border-[var(--border)] rounded-3xl overflow-hidden bg-[var(--background)] shadow-sm" style="max-width: 390px;">
+
+      <!-- App Sticky Navbar -->
+      <header class="bg-[var(--card)] border-b border-[var(--border)] px-3.5 h-14 flex items-center justify-between gap-2">
+        <button id="brandBtn" type="button" class="flex items-center gap-2 min-w-0 cursor-pointer">
+          <div class="w-8 h-8 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+              <path d="M12 3L2 8l10 5 10-5-10-5zm-6 7.4V15c0 2.2 2.7 4 6 4s6-1.8 6-4v-4.6l-6 3-6-3zm14-1V16h1.5V8.6L20 9.4z"/>
+            </svg>
+          </div>
+          <div class="min-w-0 leading-tight text-left">
+            <p id="brandTitle" class="text-xs font-bold truncate">Parikshawala</p>
+            <p class="text-xs text-[var(--muted-foreground)] font-mono truncate">v1.0.2</p>
+          </div>
+        </button>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="fontDec" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">A-</button>
+            <button id="fontInc" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">A+</button>
+          </div>
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="langEn" type="button" class="px-2 h-7 rounded-md text-xs font-bold cursor-pointer">EN</button>
+            <button id="langHi" type="button" class="px-2 h-7 rounded-md text-xs font-bold cursor-pointer">HI</button>
+          </div>
+          <button id="settingsBtn" type="button" title="Settings" aria-label="Settings"
+            class="w-8 h-8 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] flex items-center justify-center cursor-pointer">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Directory Area -->
+      <main class="px-3.5 py-4 space-y-3.5">
+
+        <!-- Continue Studying Card (Visible on Root Home only) -->
+        <section id="continueCard" class="rounded-2xl p-4 bg-[var(--primary)] text-[var(--primary-foreground)] space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p id="t-continueLabel" class="text-xs font-semibold opacity-85 uppercase tracking-wide">Continue Studying</p>
+              <p id="t-continueTitle" class="text-sm font-bold truncate mt-0.5">Ch. 2 • Fundamental Rights</p>
+              <p id="t-continueSub" class="text-xs opacity-85 truncate">Polity &amp; Constitution • 14 / 30 done</p>
+            </div>
+            <span class="px-2 py-1 rounded-lg text-xs font-bold shrink-0" style="background: rgba(255,255,255,0.2);">
+              47%
+            </span>
+          </div>
+          <div class="w-full h-1.5 rounded-full overflow-hidden" style="background: rgba(255,255,255,0.25);">
+            <div class="h-full rounded-full" style="width: 47%; background: #fff;"></div>
+          </div>
+          <div class="flex justify-end">
+            <button id="resumeBtn" type="button"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
+              style="background: #fff; color: var(--primary);">
+              Resume →
+            </button>
+          </div>
+        </section>
+
+        <!-- Breadcrumb + Sync Row -->
+        <div class="flex items-center justify-between gap-2">
+          <nav id="breadcrumbs" class="flex items-center gap-1 overflow-x-auto whitespace-nowrap text-xs font-semibold min-w-0 py-0.5"></nav>
+          <button id="syncBtn" type="button" title="Refresh folder"
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shrink-0 cursor-pointer">
+            ↻ Sync
+          </button>
+        </div>
+
+        <!-- Search + Filter Bar -->
+        <div class="space-y-2">
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 min-w-0">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                class="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] pointer-events-none">
+                <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input id="searchInput" type="search" placeholder="Search folders, sets or chapters..."
+                class="w-full pl-8 pr-3 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+            </div>
+            <button id="layoutBtn" type="button" title="Switch grid or list"
+              class="w-9 h-9 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] flex items-center justify-center shrink-0 cursor-pointer text-xs font-bold">
+              ⊞
+            </button>
+          </div>
+
+          <!-- Source / Status Filter Chips -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button data-filter="all" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">All</button>
+            <button data-filter="offline" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">Saved Offline</button>
+            <button data-filter="Drive" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">Drive Pack</button>
+            <button data-filter="API" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">Live API</button>
+          </div>
+        </div>
+
+        <!-- Section Heading -->
+        <div class="flex items-center justify-between text-xs">
+          <span id="sectionHeading" class="font-bold text-[var(--muted-foreground)] uppercase tracking-wide">Subjects</span>
+          <span id="itemCount" class="font-mono text-[var(--muted-foreground)]">0 items</span>
+        </div>
+
+        <!-- Dynamic Folders / Files / Chapters List -->
+        <section id="contentArea" class="space-y-2.5"></section>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 text-center space-y-1">
+          <p class="text-sm font-bold">Nothing matched</p>
+          <p class="text-xs text-[var(--muted-foreground)]">Try clearing your search or switching filters.</p>
+        </div>
+
+        <div id="toast" class="hidden text-center text-xs font-semibold px-3 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)]"></div>
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    const TREES = {
+      en: {
+        brand: "Parikshawala",
+        home: "Home",
+        searchPh: "Search folders, sets or chapters...",
+        continueLabel: "Continue Studying",
+        continueTitle: "Ch. 2 • Fundamental Rights",
+        continueSub: "Polity & Constitution • 14 / 30 done",
+        folders: [
+          {
+            id: "gs",
+            name: "General Studies",
+            sub: "Polity, History, Geography",
+            mcqs: 1240,
+            progress: 42,
+            source: "Drive",
+            offline: true,
+            files: [
+              {
+                id: "polity",
+                name: "Polity & Constitution",
+                source: "Drive",
+                offline: true,
+                progress: 55,
+                chapters: [
+                  { name: "Historical Background", qs: 25, done: 25, acc: 84, offline: true },
+                  { name: "Fundamental Rights", qs: 30, done: 14, acc: 79, offline: true },
+                  { name: "Directive Principles (DPSP)", qs: 22, done: 0, acc: 0, offline: true },
+                  { name: "Parliament & President", qs: 40, done: 0, acc: 0, offline: false }
+                ]
+              },
+              {
+                id: "history",
+                name: "Modern History",
+                source: "API",
+                offline: false,
+                progress: 18,
+                chapters: [
+                  { name: "Revolt of 1857", qs: 20, done: 20, acc: 75, offline: true },
+                  { name: "Indian National Movement", qs: 45, done: 0, acc: 0, offline: false }
+                ]
+              },
+              {
+                id: "geo",
+                name: "Indian Geography",
+                source: "Drive",
+                offline: true,
+                progress: 0,
+                chapters: [
+                  { name: "Rivers & Drainage", qs: 28, done: 0, acc: 0, offline: true },
+                  { name: "Climate & Monsoon", qs: 24, done: 0, acc: 0, offline: true }
+                ]
+              }
+            ]
+          },
+          {
+            id: "reasoning",
+            name: "Reasoning & Logic",
+            sub: "Verbal & Non-Verbal",
+            mcqs: 680,
+            progress: 65,
+            source: "API",
+            offline: true,
+            files: [
+              {
+                id: "series",
+                name: "Number & Letter Series",
+                source: "API",
+                offline: true,
+                progress: 65,
+                chapters: [
+                  { name: "Missing Number", qs: 30, done: 30, acc: 90, offline: true },
+                  { name: "Coding-Decoding", qs: 35, done: 12, acc: 83, offline: true }
+                ]
+              }
+            ]
+          },
+          {
+            id: "maths",
+            name: "Quantitative Aptitude",
+            sub: "Arithmetic & Algebra",
+            mcqs: 920,
+            progress: 15,
+            source: "Drive",
+            offline: false,
+            files: [
+              {
+                id: "percent",
+                name: "Percentage & Profit-Loss",
+                source: "Drive",
+                offline: false,
+                progress: 15,
+                chapters: [
+                  { name: "Percentage Basics", qs: 25, done: 10, acc: 70, offline: false },
+                  { name: "Discount & Marked Price", qs: 20, done: 0, acc: 0, offline: false }
+                ]
+              }
+            ]
+          },
+          {
+            id: "ca",
+            name: "Current Affairs 2026",
+            sub: "Monthly MCQ Digests",
+            mcqs: 450,
+            progress: 30,
+            source: "API",
+            offline: true,
+            files: [
+              {
+                id: "dec2026",
+                name: "December 2026 Pack",
+                source: "API",
+                offline: true,
+                progress: 30,
+                chapters: [
+                  { name: "National & Summits", qs: 30, done: 9, acc: 88, offline: true },
+                  { name: "Science, Space & Awards", qs: 25, done: 0, acc: 0, offline: true }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      hi: {
+        brand: "परीक्षावाला",
+        home: "होम",
+        searchPh: "फ़ोल्डर, सेट या अध्याय खोजें...",
+        continueLabel: "पढ़ाई जारी रखें",
+        continueTitle: "अध्याय 2 • मौलिक अधिकार",
+        continueSub: "भारतीय संविधान • 14 / 30 पूर्ण",
+        folders: [
+          {
+            id: "gs",
+            name: "सामान्य अध्ययन",
+            sub: "संविधान, इतिहास, भूगोल",
+            mcqs: 1240,
+            progress: 42,
+            source: "Drive",
+            offline: true,
+            files: [
+              {
+                id: "polity",
+                name: "भारतीय संविधान",
+                source: "Drive",
+                offline: true,
+                progress: 55,
+                chapters: [
+                  { name: "संवैधानिक विकास", qs: 25, done: 25, acc: 84, offline: true },
+                  { name: "मौलिक अधिकार", qs: 30, done: 14, acc: 79, offline: true },
+                  { name: "नीति निदेशक तत्व (DPSP)", qs: 22, done: 0, acc: 0, offline: true }
+                ]
+              },
+              {
+                id: "history",
+                name: "आधुनिक इतिहास",
+                source: "API",
+                offline: false,
+                progress: 18,
+                chapters: [
+                  { name: "1857 की क्रांति", qs: 20, done: 20, acc: 75, offline: true },
+                  { name: "राष्ट्रीय आंदोलन", qs: 45, done: 0, acc: 0, offline: false }
+                ]
+              }
+            ]
+          },
+          {
+            id: "ca",
+            name: "समसामयिकी 2026",
+            sub: "मासिक MCQ संग्रह",
+            mcqs: 450,
+            progress: 30,
+            source: "API",
+            offline: true,
+            files: [
+              {
+                id: "dec2026",
+                name: "दिसंबर 2026 पैक",
+                source: "API",
+                offline: true,
+                progress: 30,
+                chapters: [
+                  { name: "राष्ट्रीय घटनाक्रम", qs: 30, done: 9, acc: 88, offline: true }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    };
+
+    let state = {
+      lang: "en",
+      folderId: null,
+      fileId: null,
+      filter: "all",
+      query: "",
+      gridView: false,
+      fontIdx: 1,
+      mobileFrame: true
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 1800);
+    }
+
+    function getTree() { return TREES[state.lang]; }
+    function getFolder() { return getTree().folders.find((f) => f.id === state.folderId) || null; }
+    function getFile() {
+      const f = getFolder();
+      return f ? f.files.find((x) => x.id === state.fileId) || null : null;
+    }
+
+    function matchesFilter(item) {
+      const q = state.query.trim().toLowerCase();
+      if (q && !item.name.toLowerCase().includes(q)) return false;
+      if (state.filter === "offline") return Boolean(item.offline);
+      if (state.filter === "Drive" || state.filter === "API") {
+        if (item.source) return item.source === state.filter;
+      }
+      return true;
+    }
+
+    function offlinePill(isOffline) {
+      const span = document.createElement("span");
+      span.className = "text-xs font-semibold px-2 py-0.5 rounded-md border shrink-0";
+      if (isOffline) {
+        span.textContent = "Saved";
+        span.style.color = "var(--success)";
+        span.style.borderColor = "var(--success)";
+        span.style.background = "color-mix(in srgb, var(--success) 10%, transparent)";
+      } else {
+        span.textContent = "Online";
+        span.style.color = "var(--muted-foreground)";
+        span.style.borderColor = "var(--border)";
+      }
+      return span;
+    }
+
+    function renderBreadcrumbs() {
+      const nav = $("breadcrumbs");
+      nav.innerHTML = "";
+      const tree = getTree();
+      const folder = getFolder();
+      const file = getFile();
+
+      const steps = [{ label: tree.home, onClick: () => { state.folderId = null; state.fileId = null; render(); } }];
+      if (folder) steps.push({ label: folder.name, onClick: () => { state.fileId = null; render(); } });
+      if (file) steps.push({ label: file.name, onClick: null });
+
+      steps.forEach((step, idx) => {
+        const isLast = idx === steps.length - 1;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = step.label;
+        btn.className = isLast ? "text-[var(--primary)] font-bold" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer";
+        if (!isLast && step.onClick) btn.addEventListener("click", step.onClick);
+        nav.appendChild(btn);
+
+        if (!isLast) {
+          const sep = document.createElement("span");
+          sep.textContent = "›";
+          sep.className = "text-[var(--muted-foreground)]";
+          nav.appendChild(sep);
+        }
+      });
+    }
+
+    function updateJumpPills() {
+      const level = state.fileId ? "file" : state.folderId ? "folder" : "home";
+      [
+        ["jumpHome", "home"],
+        ["jumpFolder", "folder"],
+        ["jumpFile", "file"]
+      ].forEach(([id, key]) => {
+        const active = level === key;
+        $(id).className = active
+          ? "jump-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "jump-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer";
+      });
+    }
+
+    function render() {
+      const tree = getTree();
+      const folder = getFolder();
+      const file = getFile();
+
+      $("brandTitle").textContent = tree.brand;
+      $("searchInput").placeholder = tree.searchPh;
+      $("t-continueLabel").textContent = tree.continueLabel;
+      $("t-continueTitle").textContent = tree.continueTitle;
+      $("t-continueSub").textContent = tree.continueSub;
+
+      // Lang toggle style
+      const enActive = state.lang === "en";
+      $("langEn").className = enActive
+        ? "px-2 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-2 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+      $("langHi").className = !enActive
+        ? "px-2 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-2 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+
+      // Filter chip style
+      document.querySelectorAll(".filter-chip").forEach((c) => {
+        const active = c.dataset.filter === state.filter;
+        c.className = active
+          ? "filter-chip px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer";
+      });
+
+      $("layoutBtn").textContent = state.gridView ? "☰" : "⊞";
+      $("continueCard").classList.toggle("hidden", Boolean(folder || state.query));
+
+      renderBreadcrumbs();
+      updateJumpPills();
+
+      const area = $("contentArea");
+      area.innerHTML = "";
+      area.className = (!file && state.gridView) ? "grid grid-cols-2 gap-2.5" : "space-y-2.5";
+
+      let items = [];
+      if (!folder) {
+        $("sectionHeading").textContent = state.lang === "hi" ? "विषय फ़ोल्डर" : "Folders";
+        items = tree.folders.filter(matchesFilter);
+        items.forEach((f) => area.appendChild(renderFolderCard(f)));
+      } else if (!file) {
+        $("sectionHeading").textContent = state.lang === "hi" ? "प्रश्न सेट" : "Question Sets";
+        items = folder.files.filter(matchesFilter);
+        items.forEach((fl) => area.appendChild(renderFileCard(fl)));
+      } else {
+        $("sectionHeading").textContent = state.lang === "hi" ? "अध्याय" : "Chapters";
+        items = file.chapters.filter((ch) => {
+          const enriched = { ...ch, source: file.source };
+          return matchesFilter(enriched);
+        });
+        items.forEach((ch, idx) => area.appendChild(renderChapterCard(ch, idx + 1)));
+      }
+
+      $("itemCount").textContent = `${items.length} ${items.length === 1 ? "item" : "items"}`;
+      $("emptyState").classList.toggle("hidden", items.length > 0);
+    }
+
+    function renderFolderCard(f) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "w-full text-left bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-2xl p-3.5 transition space-y-2.5 cursor-pointer";
+
+      const top = document.createElement("div");
+      top.className = "flex items-start justify-between gap-2";
+
+      const left = document.createElement("div");
+      left.className = "flex items-center gap-2.5 min-w-0";
+
+      const icon = document.createElement("div");
+      icon.className = "w-10 h-10 rounded-xl flex items-center justify-center shrink-0";
+      icon.style.background = "color-mix(in srgb, var(--warning) 16%, transparent)";
+      icon.style.color = "var(--warning)";
+      icon.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>`;
+
+      const meta = document.createElement("div");
+      meta.className = "min-w-0";
+      const title = document.createElement("p");
+      title.className = "text-sm font-bold truncate";
+      title.textContent = f.name;
+      const sub = document.createElement("p");
+      sub.className = "text-xs text-[var(--muted-foreground)] truncate";
+      sub.textContent = state.gridView ? `${f.mcqs} MCQs` : f.sub;
+      meta.append(title, sub);
+      left.append(icon, meta);
+
+      top.append(left);
+      if (!state.gridView) top.append(offlinePill(f.offline));
+
+      const bottom = document.createElement("div");
+      bottom.className = "space-y-1.5";
+      const bar = document.createElement("div");
+      bar.className = "w-full h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden";
+      const fill = document.createElement("div");
+      fill.className = "h-full bg-[var(--primary)] rounded-full";
+      fill.style.width = `${f.progress}%`;
+      bar.appendChild(fill);
+
+      const foot = document.createElement("div");
+      foot.className = "flex items-center justify-between text-xs text-[var(--muted-foreground)]";
+      const info = document.createElement("span");
+      info.textContent = state.gridView ? `${f.progress}%` : `${f.files.length} sets • ${f.mcqs} MCQs`;
+      const src = document.createElement("span");
+      src.className = "font-mono";
+      src.textContent = f.source;
+      foot.append(info, src);
+
+      bottom.append(bar, foot);
+      btn.append(top, bottom);
+      btn.addEventListener("click", () => {
+        state.folderId = f.id;
+        state.fileId = null;
+        state.query = "";
+        $("searchInput").value = "";
+        render();
+      });
+      return btn;
+    }
+
+    function renderFileCard(fl) {
+      const card = document.createElement("div");
+      card.className = "bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-2xl p-3.5 space-y-2.5 transition";
+
+      const top = document.createElement("button");
+      top.type = "button";
+      top.className = "w-full text-left flex items-center justify-between gap-2 cursor-pointer";
+
+      const left = document.createElement("div");
+      left.className = "flex items-center gap-2.5 min-w-0";
+
+      const icon = document.createElement("div");
+      icon.className = "w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-[var(--secondary)] text-[var(--primary)]";
+      icon.innerHTML = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`;
+
+      const meta = document.createElement("div");
+      meta.className = "min-w-0";
+      const title = document.createElement("p");
+      title.className = "text-sm font-bold truncate";
+      title.textContent = fl.name;
+      const sub = document.createElement("p");
+      sub.className = "text-xs text-[var(--muted-foreground)]";
+      const totalQ = fl.chapters.reduce((a, c) => a + c.qs, 0);
+      sub.textContent = `${fl.chapters.length} chapters • ${totalQ} MCQs`;
+      meta.append(title, sub);
+      left.append(icon, meta);
+
+      const chev = document.createElement("span");
+      chev.className = "text-[var(--muted-foreground)] font-bold shrink-0";
+      chev.textContent = "›";
+      top.append(left, chev);
+      top.addEventListener("click", () => {
+        state.fileId = fl.id;
+        state.query = "";
+        $("searchInput").value = "";
+        render();
+      });
+
+      const foot = document.createElement("div");
+      foot.className = "flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]";
+
+      const tag = document.createElement("span");
+      tag.className = "text-xs font-mono text-[var(--muted-foreground)]";
+      tag.textContent = `${fl.source} • ${fl.progress}%`;
+
+      const dlBtn = document.createElement("button");
+      dlBtn.type = "button";
+      dlBtn.className = "px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer";
+      if (fl.offline) {
+        dlBtn.textContent = "✓ Saved";
+        dlBtn.style.color = "var(--success)";
+        dlBtn.style.borderColor = "var(--success)";
+      } else {
+        dlBtn.textContent = "↓ Save Offline";
+        dlBtn.style.color = "var(--primary)";
+        dlBtn.style.borderColor = "var(--primary)";
+      }
+      dlBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fl.offline = true;
+        fl.chapters.forEach((c) => (c.offline = true));
+        render();
+        toast(`${fl.name} saved offline`);
+      });
+
+      foot.append(tag, dlBtn);
+      card.append(top, foot);
+      return card;
+    }
+
+    function renderChapterCard(ch, num) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "w-full text-left bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-2xl p-3.5 space-y-2 transition cursor-pointer";
+
+      const top = document.createElement("div");
+      top.className = "flex items-center justify-between gap-2.5";
+
+      const left = document.createElement("div");
+      left.className = "flex items-center gap-3 min-w-0";
+
+      const numBox = document.createElement("div");
+      numBox.className = "w-9 h-9 rounded-xl bg-[var(--secondary)] text-[var(--primary)] font-bold text-xs flex items-center justify-center shrink-0 tabular-nums";
+      numBox.textContent = String(num);
+
+      const meta = document.createElement("div");
+      meta.className = "min-w-0";
+      const title = document.createElement("p");
+      title.className = "text-sm font-bold truncate";
+      title.textContent = ch.name;
+      const sub = document.createElement("p");
+      sub.className = "text-xs text-[var(--muted-foreground)]";
+      sub.textContent = ch.done > 0 ? `${ch.done}/${ch.qs} done • ${ch.acc}% acc` : `${ch.qs} MCQs`;
+      meta.append(title, sub);
+      left.append(numBox, meta);
+
+      const action = document.createElement("span");
+      action.className = "px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 bg-[var(--primary)] text-[var(--primary-foreground)]";
+      action.textContent = ch.done === ch.qs ? "Review" : ch.done > 0 ? "Resume" : "Start";
+
+      top.append(left, action);
+
+      const pct = ch.qs ? Math.round((ch.done / ch.qs) * 100) : 0;
+      const bar = document.createElement("div");
+      bar.className = "w-full h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden";
+      const fill = document.createElement("div");
+      fill.className = "h-full rounded-full";
+      fill.style.width = `${pct}%`;
+      fill.style.background = pct === 100 ? "var(--success)" : "var(--primary)";
+      bar.appendChild(fill);
+
+      btn.append(top, bar);
+      btn.addEventListener("click", () => toast(`Opens Quiz Engine: ${ch.name}`));
+      return btn;
+    }
+
+    // Events
+    $("brandBtn").addEventListener("click", () => { state.folderId = null; state.fileId = null; render(); });
+    $("jumpHome").addEventListener("click", () => { state.folderId = null; state.fileId = null; render(); });
+    $("jumpFolder").addEventListener("click", () => { state.folderId = getTree().folders[0].id; state.fileId = null; render(); });
+    $("jumpFile").addEventListener("click", () => {
+      const first = getTree().folders[0];
+      state.folderId = first.id;
+      state.fileId = first.files[0].id;
+      render();
+    });
+
+    $("langEn").addEventListener("click", () => { state.lang = "en"; state.folderId = null; state.fileId = null; render(); });
+    $("langHi").addEventListener("click", () => { state.lang = "hi"; state.folderId = null; state.fileId = null; render(); });
+    $("searchInput").addEventListener("input", (e) => { state.query = e.target.value; render(); });
+    $("layoutBtn").addEventListener("click", () => { state.gridView = !state.gridView; render(); });
+    $("syncBtn").addEventListener("click", () => toast("Checking active Drive & API sources..."));
+    $("settingsBtn").addEventListener("click", () => toast("Opens Screen 2: Settings"));
+    $("resumeBtn").addEventListener("click", () => toast("Resumes Fundamental Rights (Q15/30)"));
+
+    document.querySelectorAll(".filter-chip").forEach((c) => {
+      c.addEventListener("click", () => { state.filter = c.dataset.filter; render(); });
+    });
+
+    $("fontDec").addEventListener("click", () => {
+      state.fontIdx = Math.max(0, state.fontIdx - 1);
+      $("contentArea").style.fontSize = ["12px", "14px", "16px"][state.fontIdx];
+    });
+    $("fontInc").addEventListener("click", () => {
+      state.fontIdx = Math.min(2, state.fontIdx + 1);
+      $("contentArea").style.fontSize = ["12px", "14px", "16px"][state.fontIdx];
+    });
+    $("frameToggle").addEventListener("click", () => {
+      state.mobileFrame = !state.mobileFrame;
+      $("appFrame").style.maxWidth = state.mobileFrame ? "390px" : "100%";
+      $("frameToggle").textContent = state.mobileFrame ? "Mobile Width (390px)" : "Full Width";
+    });
+
+    render();
+  </script>
+</body>
+</html>

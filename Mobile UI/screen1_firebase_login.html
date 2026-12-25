@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screen 1: Firebase Login — Parikshawala UI</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-3xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- Review Controls (Not part of actual app UI) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">
+          UI Review • Screen 1: Firebase Login
+        </span>
+        <div class="flex items-center gap-2">
+          <button id="frameToggle" type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
+            Mobile Width (390px)
+          </button>
+          <span class="text-xs px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)]">
+            Drive-ready UI
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button data-state="signin" class="state-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Sign In</button>
+        <button data-state="verifying" class="state-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Verifying</button>
+        <button data-state="pending" class="state-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Pending Approval</button>
+        <button data-state="mismatch" class="state-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Wrong Device</button>
+        <button data-state="disabled" class="state-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Disabled</button>
+        <button data-state="forgot" class="state-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Forgot Password</button>
+      </div>
+    </section>
+
+    <!-- App Preview Frame -->
+    <div id="appFrame" class="mx-auto transition-all duration-200 border border-[var(--border)] rounded-3xl overflow-hidden bg-[var(--background)] shadow-sm" style="max-width: 390px;">
+
+      <!-- App Sticky Navbar (Matches Parikshawala ExamPrep) -->
+      <header class="bg-[var(--card)] border-b border-[var(--border)] px-3.5 h-14 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+              <path d="M12 3L2 8l10 5 10-5-10-5zm-6 7.4V15c0 2.2 2.7 4 6 4s6-1.8 6-4v-4.6l-6 3-6-3zm14-1V16h1.5V8.6L20 9.4z"/>
+            </svg>
+          </div>
+          <div class="min-w-0 leading-tight">
+            <p class="text-xs font-bold truncate" id="brandTitle">Parikshawala</p>
+            <p class="text-xs text-[var(--muted-foreground)] font-mono truncate">v1.0.2</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Font Size -->
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="fontDec" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">A-</button>
+            <button id="fontInc" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">A+</button>
+          </div>
+          <!-- Language Toggle -->
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="langEn" type="button" class="px-2 h-7 rounded-md text-xs font-bold cursor-pointer">EN</button>
+            <button id="langHi" type="button" class="px-2 h-7 rounded-md text-xs font-bold cursor-pointer">HI</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Screen Area -->
+      <main class="px-4 py-5 space-y-4">
+
+        <!-- Card Container -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 space-y-4">
+
+          <!-- STATE: SIGN IN -->
+          <div id="view-signin" class="space-y-4">
+            <div class="text-center space-y-1.5">
+              <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center border border-[var(--border)] bg-[var(--secondary)] text-[var(--primary)]">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <path d="m9 12 2 2 4-4"/>
+                </svg>
+              </div>
+              <h1 id="t-title" class="text-lg font-bold tracking-tight">Secure Gateway</h1>
+              <p id="t-subtitle" class="text-xs text-[var(--muted-foreground)]">Sign in with your approved account to unlock offline study materials.</p>
+            </div>
+
+            <!-- Device ID Strip -->
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--secondary)] px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p id="t-device-label" class="text-xs text-[var(--muted-foreground)] font-medium">This Device ID</p>
+                <p id="deviceIdValue" class="text-xs font-mono font-bold tracking-wide truncate">PW-8F4A-29C1-7D0E</p>
+              </div>
+              <button id="copyBtn" type="button"
+                class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-90 shrink-0 cursor-pointer">
+                Copy
+              </button>
+            </div>
+
+            <!-- Form -->
+            <form id="loginForm" class="space-y-3" novalidate>
+              <div class="space-y-1">
+                <label for="emailInput" id="t-email-label" class="block text-xs font-semibold text-[var(--muted-foreground)]">Email Address</label>
+                <input id="emailInput" type="email" placeholder="student@example.com"
+                  class="w-full px-3.5 py-2.5 rounded-xl text-sm border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex items-center justify-between">
+                  <label for="passwordInput" id="t-pass-label" class="block text-xs font-semibold text-[var(--muted-foreground)]">Password</label>
+                  <button type="button" id="goForgotBtn" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">
+                    Forgot?
+                  </button>
+                </div>
+                <div class="relative">
+                  <input id="passwordInput" type="password" placeholder="Enter your password"
+                    class="w-full px-3.5 py-2.5 pr-16 rounded-xl text-sm border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+                  <button type="button" id="togglePassBtn"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1.5 py-1 cursor-pointer">
+                    Show
+                  </button>
+                </div>
+              </div>
+
+              <p id="formError" class="hidden text-xs font-medium px-3 py-2 rounded-xl border border-[var(--error)] text-[var(--error)]"></p>
+
+              <button id="submitBtn" type="submit"
+                class="w-full py-3 rounded-xl text-sm font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-95 transition cursor-pointer">
+                Verify Identity &amp; Enter →
+              </button>
+            </form>
+
+            <!-- Divider -->
+            <div class="flex items-center gap-3 text-xs text-[var(--muted-foreground)]">
+              <span class="flex-1 h-px bg-[var(--border)]"></span>
+              <span id="t-or">or</span>
+              <span class="flex-1 h-px bg-[var(--border)]"></span>
+            </div>
+
+            <!-- Optional Google Sign-In Button -->
+            <button id="googleBtn" type="button"
+              class="w-full py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition flex items-center justify-center gap-2 cursor-pointer">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+              <span id="t-google">Continue with Google</span>
+            </button>
+          </div>
+
+          <!-- STATE: VERIFYING -->
+          <div id="view-verifying" class="hidden py-8 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full border-4 border-[var(--secondary)] border-t-[var(--primary)] animate-spin mx-auto"></div>
+            <div class="space-y-1">
+              <h2 id="t-verifying-title" class="text-base font-bold">Verifying Access...</h2>
+              <p id="t-verifying-sub" class="text-xs text-[var(--muted-foreground)]">Checking Firebase account &amp; approved Device ID</p>
+            </div>
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left space-y-2 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-[var(--muted-foreground)]">1. Firebase Sign-In</span>
+                <span class="font-semibold text-[var(--success)]">✓ Done</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[var(--muted-foreground)]">2. Device ID Match</span>
+                <span class="font-semibold text-[var(--primary)]">Checking...</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[var(--muted-foreground)]">3. Encrypted Vault Key</span>
+                <span class="text-[var(--muted-foreground)]">Waiting</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- STATE: PENDING APPROVAL -->
+          <div id="view-pending" class="hidden py-2 text-center space-y-4">
+            <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center border border-[var(--warning)] text-[var(--warning)]"
+              style="background: color-mix(in srgb, var(--warning) 14%, transparent);">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+              </svg>
+            </div>
+            <div class="space-y-1">
+              <h2 id="t-pending-title" class="text-base font-bold">Approval Pending</h2>
+              <p id="t-pending-sub" class="text-xs text-[var(--muted-foreground)]">
+                Your account is signed in, but this device hasn't been approved by the admin yet. Send the ID below to activate access.
+              </p>
+            </div>
+
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--secondary)] p-3.5 space-y-2">
+              <p class="text-xs text-[var(--muted-foreground)] font-medium">Share with Admin</p>
+              <p class="text-sm font-mono font-bold tracking-wider">PW-8F4A-29C1-7D0E</p>
+              <p class="text-xs text-[var(--muted-foreground)] truncate">student@example.com</p>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button type="button" class="copy-trigger py-2 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] cursor-pointer">Copy ID</button>
+                <button type="button" id="shareIdBtn" class="py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Share ID</button>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <button type="button" data-goto="verifying" class="goto-btn w-full py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+                Recheck Approval Status
+              </button>
+              <button type="button" data-goto="signin" class="goto-btn w-full py-2 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+                Sign Out / Switch Account
+              </button>
+            </div>
+          </div>
+
+          <!-- STATE: WRONG DEVICE -->
+          <div id="view-mismatch" class="hidden py-2 text-center space-y-4">
+            <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center border border-[var(--error)] text-[var(--error)]"
+              style="background: color-mix(in srgb, var(--error) 14%, transparent);">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>
+                <line x1="3" y1="3" x2="21" y2="21"/>
+              </svg>
+            </div>
+            <div class="space-y-1">
+              <h2 id="t-mismatch-title" class="text-base font-bold">Device Not Authorized</h2>
+              <p id="t-mismatch-sub" class="text-xs text-[var(--muted-foreground)]">
+                This account is already locked to another phone. For security, only 1 registered device is allowed.
+              </p>
+            </div>
+
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left text-xs space-y-1.5">
+              <div class="flex justify-between gap-2">
+                <span class="text-[var(--muted-foreground)]">Registered:</span>
+                <span class="font-mono font-semibold">PW-1C92-••••-4B7A</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-[var(--muted-foreground)]">This Device:</span>
+                <span class="font-mono font-semibold text-[var(--error)]">PW-8F4A-29C1-7D0E</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" class="copy-trigger py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--background)] cursor-pointer">Copy This ID</button>
+              <button type="button" data-goto="signin" class="goto-btn py-2.5 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Back to Login</button>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Changed your phone? Contact the admin to reset your Device ID binding.</p>
+          </div>
+
+          <!-- STATE: ACCOUNT DISABLED -->
+          <div id="view-disabled" class="hidden py-3 text-center space-y-4">
+            <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center border border-[var(--error)] text-[var(--error)]"
+              style="background: color-mix(in srgb, var(--error) 14%, transparent);">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+              </svg>
+            </div>
+            <div class="space-y-1">
+              <h2 id="t-disabled-title" class="text-base font-bold">Access Disabled</h2>
+              <p id="t-disabled-sub" class="text-xs text-[var(--muted-foreground)]">
+                Your subscription or account access has been paused by the administrator. Local offline data has been locked.
+              </p>
+            </div>
+            <button type="button" data-goto="signin" class="goto-btn w-full py-2.5 rounded-xl text-xs font-semibold bg-[var(--secondary)] border border-[var(--border)] cursor-pointer">
+              Back to Login
+            </button>
+          </div>
+
+          <!-- STATE: FORGOT PASSWORD -->
+          <div id="view-forgot" class="hidden space-y-4">
+            <div class="text-center space-y-1">
+              <h2 id="t-forgot-title" class="text-base font-bold">Reset Password</h2>
+              <p id="t-forgot-sub" class="text-xs text-[var(--muted-foreground)]">We'll send a Firebase password reset link to your registered email.</p>
+            </div>
+            <div class="space-y-1">
+              <label for="resetEmail" class="block text-xs font-semibold text-[var(--muted-foreground)]">Email Address</label>
+              <input id="resetEmail" type="email" placeholder="student@example.com"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+            </div>
+            <p id="resetSentMsg" class="hidden text-xs font-medium px-3 py-2 rounded-xl border border-[var(--success)] text-[var(--success)]">
+              ✓ Reset link preview sent! Check your inbox.
+            </p>
+            <button id="sendResetBtn" type="button" class="w-full py-2.5 rounded-xl text-sm font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Send Reset Link
+            </button>
+            <button type="button" data-goto="signin" class="goto-btn w-full py-2 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+              ← Back to Sign In
+            </button>
+          </div>
+
+        </div>
+
+        <div id="toast" class="hidden text-center text-xs font-semibold px-3 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)]"></div>
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    const I18N = {
+      en: {
+        brand: "Parikshawala",
+        title: "Secure Gateway",
+        subtitle: "Sign in with your approved account to unlock offline study materials.",
+        deviceLabel: "This Device ID",
+        emailLabel: "Email Address",
+        passLabel: "Password",
+        forgotLink: "Forgot?",
+        submit: "Verify Identity & Enter →",
+        or: "or",
+        google: "Continue with Google",
+        verifyingTitle: "Verifying Access...",
+        verifyingSub: "Checking Firebase account & approved Device ID",
+        pendingTitle: "Approval Pending",
+        pendingSub: "Your account is signed in, but this device hasn't been approved by the admin yet. Send the ID below to activate access.",
+        mismatchTitle: "Device Not Authorized",
+        mismatchSub: "This account is already locked to another phone. For security, only 1 registered device is allowed.",
+        disabledTitle: "Access Disabled",
+        disabledSub: "Your subscription or account access has been paused by the administrator. Local offline data has been locked.",
+        forgotTitle: "Reset Password",
+        forgotSub: "We'll send a Firebase password reset link to your registered email."
+      },
+      hi: {
+        brand: "परीक्षावाला",
+        title: "सुरक्षित प्रवेश द्वार",
+        subtitle: "ऑफ़लाइन अध्ययन सामग्री खोलने के लिए अपने स्वीकृत खाते से साइन इन करें।",
+        deviceLabel: "आपका डिवाइस आईडी",
+        emailLabel: "ईमेल पता",
+        passLabel: "पासवर्ड",
+        forgotLink: "भूल गए?",
+        submit: "पहचान सत्यापित करें और प्रवेश करें →",
+        or: "या",
+        google: "Google के साथ जारी रखें",
+        verifyingTitle: "सत्यापन जारी है...",
+        verifyingSub: "फ़ायरबेस खाता और स्वीकृत डिवाइस आईडी जाँचा जा रहा है",
+        pendingTitle: "स्वीकृति लंबित है",
+        pendingSub: "आपका खाता साइन इन है, लेकिन यह डिवाइस अभी एडमिन द्वारा स्वीकृत नहीं है। नीचे दिया गया आईडी भेजें।",
+        mismatchTitle: "डिवाइस अधिकृत नहीं है",
+        mismatchSub: "यह खाता पहले से किसी दूसरे फ़ोन से जुड़ा हुआ है। सुरक्षा के लिए केवल 1 डिवाइस की अनुमति है।",
+        disabledTitle: "पहुँच बंद है",
+        disabledSub: "एडमिन द्वारा आपका खाता अस्थायी रूप से बंद कर दिया गया है। ऑफ़लाइन डेटा लॉक कर दिया गया है।",
+        forgotTitle: "पासवर्ड रीसेट करें",
+        forgotSub: "आपके पंजीकृत ईमेल पर फ़ायरबेस रीसेट लिंक भेजा जाएगा।"
+      }
+    };
+
+    const STATES = ["signin", "verifying", "pending", "mismatch", "disabled", "forgot"];
+    let curState = "signin";
+    let curLang = "en";
+    let fontIdx = 1; // 0..2
+    let mobileFrame = true;
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 1800);
+    }
+
+    function setState(next) {
+      curState = next;
+      STATES.forEach((s) => $(`view-${s}`).classList.toggle("hidden", s !== next));
+      document.querySelectorAll(".state-pill").forEach((b) => {
+        const active = b.dataset.state === next;
+        b.className = active
+          ? "state-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "state-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer";
+      });
+      $("formError").classList.add("hidden");
+      $("resetSentMsg").classList.add("hidden");
+    }
+
+    function applyLang(lang) {
+      curLang = lang;
+      const t = I18N[lang];
+      $("brandTitle").textContent = t.brand;
+      $("t-title").textContent = t.title;
+      $("t-subtitle").textContent = t.subtitle;
+      $("t-device-label").textContent = t.deviceLabel;
+      $("t-email-label").textContent = t.emailLabel;
+      $("t-pass-label").textContent = t.passLabel;
+      $("goForgotBtn").textContent = t.forgotLink;
+      $("submitBtn").textContent = t.submit;
+      $("t-or").textContent = t.or;
+      $("t-google").textContent = t.google;
+      $("t-verifying-title").textContent = t.verifyingTitle;
+      $("t-verifying-sub").textContent = t.verifyingSub;
+      $("t-pending-title").textContent = t.pendingTitle;
+      $("t-pending-sub").textContent = t.pendingSub;
+      $("t-mismatch-title").textContent = t.mismatchTitle;
+      $("t-mismatch-sub").textContent = t.mismatchSub;
+      $("t-disabled-title").textContent = t.disabledTitle;
+      $("t-disabled-sub").textContent = t.disabledSub;
+      $("t-forgot-title").textContent = t.forgotTitle;
+      $("t-forgot-sub").textContent = t.forgotSub;
+
+      const enActive = lang === "en";
+      $("langEn").className = enActive
+        ? "px-2 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-2 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+      $("langHi").className = !enActive
+        ? "px-2 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-2 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+    }
+
+    function applyFont() {
+      const sizes = ["12px", "14px", "16px"];
+      const headSizes = ["16px", "18px", "20px"];
+      $("t-title").style.fontSize = headSizes[fontIdx];
+      $("t-subtitle").style.fontSize = sizes[fontIdx];
+    }
+
+    async function copyDevice() {
+      try {
+        await navigator.clipboard.writeText("PW-8F4A-29C1-7D0E");
+      } catch (_) {}
+      toast(curLang === "hi" ? "डिवाइस आईडी कॉपी हो गया!" : "Device ID copied!");
+    }
+
+    // Bind events
+    document.querySelectorAll(".state-pill").forEach((b) =>
+      b.addEventListener("click", () => setState(b.dataset.state))
+    );
+    document.querySelectorAll(".goto-btn").forEach((b) =>
+      b.addEventListener("click", () => setState(b.dataset.goto))
+    );
+    document.querySelectorAll(".copy-trigger").forEach((b) =>
+      b.addEventListener("click", copyDevice)
+    );
+    $("copyBtn").addEventListener("click", copyDevice);
+    $("shareIdBtn").addEventListener("click", () => toast("Opens native share sheet on Android"));
+
+    $("langEn").addEventListener("click", () => applyLang("en"));
+    $("langHi").addEventListener("click", () => applyLang("hi"));
+    $("fontDec").addEventListener("click", () => { fontIdx = Math.max(0, fontIdx - 1); applyFont(); });
+    $("fontInc").addEventListener("click", () => { fontIdx = Math.min(2, fontIdx + 1); applyFont(); });
+
+    $("frameToggle").addEventListener("click", () => {
+      mobileFrame = !mobileFrame;
+      $("appFrame").style.maxWidth = mobileFrame ? "390px" : "100%";
+      $("frameToggle").textContent = mobileFrame ? "Mobile Width (390px)" : "Full Width";
+    });
+
+    $("goForgotBtn").addEventListener("click", () => setState("forgot"));
+    $("togglePassBtn").addEventListener("click", () => {
+      const inp = $("passwordInput");
+      const hidden = inp.type === "password";
+      inp.type = hidden ? "text" : "password";
+      $("togglePassBtn").textContent = hidden ? "Hide" : "Show";
+    });
+
+    $("loginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const email = $("emailInput").value.trim();
+      const pass = $("passwordInput").value;
+      const err = $("formError");
+      if (!email || !email.includes("@")) {
+        err.textContent = curLang === "hi" ? "कृपया सही ईमेल पता दर्ज करें।" : "Please enter a valid email address.";
+        err.classList.remove("hidden");
+        return;
+      }
+      if (pass.length < 4) {
+        err.textContent = curLang === "hi" ? "कृपया पासवर्ड दर्ज करें।" : "Please enter your password.";
+        err.classList.remove("hidden");
+        return;
+      }
+      setState("verifying");
+      setTimeout(() => {
+        if (curState === "verifying") setState("pending");
+      }, 1500);
+    });
+
+    $("googleBtn").addEventListener("click", () => {
+      setState("verifying");
+      setTimeout(() => {
+        if (curState === "verifying") setState("pending");
+      }, 1300);
+    });
+
+    $("sendResetBtn").addEventListener("click", () => {
+      $("resetSentMsg").classList.remove("hidden");
+    });
+
+    // Init
+    applyLang("en");
+    applyFont();
+    setState("signin");
+  </script>
+</body>
+</html>

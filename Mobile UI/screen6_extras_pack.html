@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screen 6: Extras Pack — Parikshawala UI</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Scoped preview-only overrides so the Moon/Sun toggle can be tested inside the phone frame */
+    #appFrame[data-preview-theme="light"] {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --secondary: #f1f5f9;
+      --border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --placeholder: #94a3b8;
+      --primary: #4f46e5;
+      --primary-foreground: #ffffff;
+      --link: #4f46e5;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    #appFrame[data-preview-theme="dark"] {
+      --background: #0b0f19;
+      --card: #111827;
+      --secondary: #1e293b;
+      --border: #263244;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --primary: #6366f1;
+      --primary-foreground: #ffffff;
+      --link: #818cf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #f87171;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-4xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- Review Controls (Not part of actual app UI) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">
+          UI Review • Screen 6: Bookmarks, History, Profile, Updates, Notices &amp; Report
+        </span>
+        <div class="flex items-center gap-2">
+          <button id="frameToggle" type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
+            Mobile Width (390px)
+          </button>
+          <span class="text-xs px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)]">
+            Drive-ready UI
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button data-tab="bookmarks" type="button" class="tab-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Bookmarks</button>
+        <button data-tab="history" type="button" class="tab-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">History</button>
+        <button data-tab="profile" type="button" class="tab-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Profile &amp; Help</button>
+        <button data-tab="updates" type="button" class="tab-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Updates &amp; Notices</button>
+        <button data-tab="empty" type="button" class="tab-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">No Data State</button>
+        <button data-tab="report" type="button" class="tab-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Report Question</button>
+      </div>
+    </section>
+
+    <!-- App Preview Frame -->
+    <div id="appFrame" class="mx-auto transition-all duration-200 border border-[var(--border)] rounded-3xl overflow-hidden bg-[var(--background)] text-[var(--foreground)] shadow-sm" style="max-width: 390px;">
+
+      <!-- App Sticky Navbar (Includes working Dark Mode toggle) -->
+      <header class="bg-[var(--card)] border-b border-[var(--border)] px-3 h-14 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M12 3L2 8l10 5 10-5-10-5zm-6 7.4V15c0 2.2 2.7 4 6 4s6-1.8 6-4v-4.6l-6 3-6-3zm14-1V16h1.5V8.6L20 9.4z"/>
+            </svg>
+          </div>
+          <div class="min-w-0 leading-tight">
+            <p id="headerTitle" class="text-xs font-bold truncate">Saved Bookmarks</p>
+            <p id="headerSub" class="text-xs text-[var(--muted-foreground)] truncate">Parikshawala</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="fontDec" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer">A-</button>
+            <button id="fontInc" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer">A+</button>
+          </div>
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="langEn" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold cursor-pointer">EN</button>
+            <button id="langHi" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold cursor-pointer">HI</button>
+          </div>
+          <button id="themeBtn" type="button" title="Toggle Dark/Light Mode" aria-label="Toggle dark mode"
+            class="w-8 h-8 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)] flex items-center justify-center cursor-pointer">
+            <span id="themeIcon" class="text-xs">☾</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="px-3.5 py-4 space-y-3.5">
+
+        <!-- 1. BOOKMARKS / REVISION LIST -->
+        <section id="panel-bookmarks" class="space-y-3">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 flex items-center justify-between gap-2">
+            <div>
+              <p class="text-sm font-bold"><span id="bmTotal">3</span> <span id="t-bmSaved">Flagged Questions</span></p>
+              <p id="t-bmSub" class="text-xs text-[var(--muted-foreground)]">Saved offline for quick revision</p>
+            </div>
+            <button id="startFlaggedBtn" type="button"
+              class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0 cursor-pointer">
+              Revise All →
+            </button>
+          </div>
+
+          <input id="bmSearch" type="search" placeholder="Search bookmarked questions..."
+            class="w-full px-3.5 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button data-subj="all" class="subj-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">All</button>
+            <button data-subj="Polity" class="subj-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">Polity</button>
+            <button data-subj="History" class="subj-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">History</button>
+            <button data-subj="Current Affairs" class="subj-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">Current Affairs</button>
+          </div>
+
+          <div id="bmList" class="space-y-2.5"></div>
+        </section>
+
+        <!-- 2. TEST HISTORY / PROGRESS DASHBOARD -->
+        <section id="panel-history" class="hidden space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+              <p class="text-xs text-[var(--muted-foreground)]">Tests Taken</p>
+              <p class="text-lg font-bold tabular-nums mt-0.5">18</p>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+              <p class="text-xs text-[var(--muted-foreground)]">Avg Accuracy</p>
+              <p class="text-lg font-bold tabular-nums text-[var(--success)] mt-0.5">78%</p>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+              <p class="text-xs text-[var(--muted-foreground)]">Questions Solved</p>
+              <p class="text-lg font-bold tabular-nums mt-0.5">462</p>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+              <p class="text-xs text-[var(--muted-foreground)]">Study Streak</p>
+              <p class="text-lg font-bold tabular-nums text-[var(--warning)] mt-0.5">6 days</p>
+            </div>
+          </div>
+
+          <!-- Compact Trend Chart -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold">Recent Accuracy Trend</span>
+              <span class="text-[var(--muted-foreground)]">Last 6 tests</span>
+            </div>
+            <div id="trendBars" class="grid grid-cols-6 gap-2 items-end h-24 pt-2"></div>
+          </div>
+
+          <div class="space-y-2">
+            <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Past Attempts</p>
+            <div id="historyList" class="space-y-2"></div>
+          </div>
+        </section>
+
+        <!-- 3. PROFILE & DEVICE / HELP -->
+        <section id="panel-profile" class="hidden space-y-3">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-base flex items-center justify-center shrink-0">
+              RS
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-bold truncate">Rahul Sharma</p>
+              <p class="text-xs text-[var(--muted-foreground)] truncate">student@example.com</p>
+              <span class="inline-block mt-1 text-xs font-semibold px-2 py-0.5 rounded-md border border-[var(--success)] text-[var(--success)]"
+                style="background: color-mix(in srgb, var(--success) 10%, transparent);">
+                Approved Device
+              </span>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-[var(--muted-foreground)]">Registered Device ID</span>
+              <span class="text-[var(--success)] font-semibold">● Verified</span>
+            </div>
+            <div class="rounded-xl bg-[var(--secondary)] border border-[var(--border)] px-3 py-2 flex items-center justify-between gap-2">
+              <code class="text-xs font-mono font-bold truncate">PW-8F4A-29C1-7D0E</code>
+              <button id="copyIdBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--card)] border border-[var(--border)] cursor-pointer">Copy</button>
+            </div>
+            <div class="flex items-center justify-between text-xs pt-1 text-[var(--muted-foreground)]">
+              <span>Last synced</span>
+              <span class="font-mono text-[var(--foreground)]">Today, 09:10 AM</span>
+            </div>
+            <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+              <span>Offline cache</span>
+              <span class="font-mono text-[var(--foreground)]">14.2 MB</span>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+            <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Help &amp; Contact Admin</p>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-toast="Opens WhatsApp support" class="quick-toast py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] cursor-pointer">WhatsApp</button>
+              <button type="button" data-toast="Opens Telegram channel" class="quick-toast py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] cursor-pointer">Telegram</button>
+              <button type="button" data-toast="Opens email to admin" class="quick-toast py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] cursor-pointer">Email</button>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Need to change phones or report an access issue? Reach out with your Device ID.</p>
+          </div>
+
+          <button type="button" data-toast="Signs out and locks offline cache"
+            class="quick-toast w-full py-2.5 rounded-xl text-xs font-bold border border-[var(--error)] text-[var(--error)] cursor-pointer"
+            style="background: color-mix(in srgb, var(--error) 8%, transparent);">
+            Sign Out
+          </button>
+        </section>
+
+        <!-- 4. UPDATE BANNER + DAILY QUIZ + ANNOUNCEMENTS -->
+        <section id="panel-updates" class="hidden space-y-3">
+          <!-- Update Available Banner -->
+          <div id="updateCard" class="rounded-2xl p-4 border border-[var(--primary)] space-y-2.5"
+            style="background: color-mix(in srgb, var(--primary) 10%, var(--card));">
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-0.5">
+                <p class="text-xs font-bold uppercase tracking-wide text-[var(--primary)]">Update Available</p>
+                <p class="text-sm font-bold">New Pack v1.0.3 on Drive</p>
+                <p class="text-xs text-[var(--muted-foreground)]">+120 December Current Affairs MCQs • UI polish</p>
+              </div>
+              <span class="text-xs font-mono px-2 py-0.5 rounded-lg bg-[var(--card)] border border-[var(--border)] shrink-0">3.2 MB</span>
+            </div>
+            <div id="dlProgressWrap" class="hidden space-y-1">
+              <div class="w-full h-1.5 rounded-full bg-[var(--card)] overflow-hidden">
+                <div id="dlBar" class="h-full bg-[var(--primary)] transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <p id="dlStatus" class="text-xs text-[var(--muted-foreground)]">Downloading...</p>
+            </div>
+            <div id="updateActions" class="grid grid-cols-2 gap-2">
+              <button id="laterBtn" type="button" class="py-2 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] cursor-pointer">Later</button>
+              <button id="downloadUpdBtn" type="button" class="py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Download Now</button>
+            </div>
+          </div>
+
+          <!-- Daily Quiz Card -->
+          <div class="rounded-2xl p-4 bg-[var(--primary)] text-[var(--primary-foreground)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold uppercase tracking-wide opacity-90">Daily Quiz</span>
+              <span class="px-2 py-0.5 rounded-md font-mono" style="background: rgba(255,255,255,0.2);">10 Qs • 5 min</span>
+            </div>
+            <p class="text-sm font-bold">25 Dec • Current Affairs Mix</p>
+            <p class="text-xs opacity-90">Fresh bilingual questions synced automatically from Google Drive.</p>
+            <div class="pt-1">
+              <button type="button" data-toast="Launches Daily Quiz in Screen 4" class="quick-toast px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                style="background: #fff; color: var(--primary);">
+                Start Today's Quiz →
+              </button>
+            </div>
+          </div>
+
+          <!-- Announcements Notice Board -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+            <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Announcements</p>
+
+            <div class="space-y-1 pb-2.5 border-b border-[var(--border)]">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-[var(--warning)]">Pinned Notice</span>
+                <span class="text-[var(--muted-foreground)]">24 Dec</span>
+              </div>
+              <p class="text-xs font-semibold">SSC CGL Tier-1 Polity Revision Set Uploaded</p>
+              <p class="text-xs text-[var(--muted-foreground)]">All 4 chapters are now available offline in both English and Hindi.</p>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold text-[var(--primary)]">Exam Alert</span>
+                <span class="text-[var(--muted-foreground)]">22 Dec</span>
+              </div>
+              <p class="text-xs font-semibold">Weekly Mock Test opens Sunday 9:00 AM</p>
+              <p class="text-xs text-[var(--muted-foreground)]">Remember to tap Sync once before going offline.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. FIRST-TIME OFFLINE / NO DATA EMPTY STATE -->
+        <section id="panel-empty" class="hidden">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-6 text-center space-y-4">
+            <div class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center bg-[var(--secondary)] text-[var(--muted-foreground)]">
+              <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+                <line x1="12" y1="12" x2="12" y2="17"></line>
+                <polyline points="9.5 14.5 12 17 14.5 14.5"></polyline>
+              </svg>
+            </div>
+            <div class="space-y-1">
+              <h2 class="text-base font-bold">No Question Packs Yet</h2>
+              <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+                Connect to the internet once to download your study folders from Google Drive. After syncing, everything works 100% offline.
+              </p>
+            </div>
+            <div class="space-y-2">
+              <button type="button" data-toast="Starts initial download from Drive sources" class="quick-toast w-full py-2.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+                Download First Pack
+              </button>
+              <button type="button" data-toast="Opens Screen 2: Settings" class="quick-toast w-full py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] cursor-pointer">
+                Configure Drive / API Links
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. REPORT QUESTION -->
+        <section id="panel-report" class="hidden space-y-3">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 space-y-3.5">
+            <div class="space-y-0.5">
+              <h2 class="text-sm font-bold">Report an Issue</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Q3 • Fundamental Rights (RRB NTPC)</p>
+            </div>
+
+            <div class="space-y-1.5" id="issueTypes">
+              <p class="text-xs font-semibold text-[var(--muted-foreground)]">What's wrong?</p>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-issue="Wrong Answer" class="issue-btn py-2 px-2.5 rounded-xl text-xs font-semibold border cursor-pointer">Wrong Answer</button>
+                <button type="button" data-issue="Typo / Spelling" class="issue-btn py-2 px-2.5 rounded-xl text-xs font-semibold border cursor-pointer">Typo / Spelling</button>
+                <button type="button" data-issue="Explanation Error" class="issue-btn py-2 px-2.5 rounded-xl text-xs font-semibold border cursor-pointer">Explanation Error</button>
+                <button type="button" data-issue="Missing Option" class="issue-btn py-2 px-2.5 rounded-xl text-xs font-semibold border cursor-pointer">Missing Option</button>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <label for="reportNote" class="block text-xs font-semibold text-[var(--muted-foreground)]">Note (Optional)</label>
+              <textarea id="reportNote" rows="3" placeholder="Tell the admin what should be corrected..."
+                class="w-full px-3 py-2 rounded-xl text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]"></textarea>
+            </div>
+
+            <button id="submitReportBtn" type="button"
+              class="w-full py-2.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Send Report
+            </button>
+            <p class="text-xs text-[var(--muted-foreground)] text-center">If offline, reports are queued and sent automatically next time you connect.</p>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2">
+            <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">My Recent Reports</p>
+            <div id="reportsList" class="space-y-2 text-xs"></div>
+          </div>
+        </section>
+
+        <!-- Bottom App Tab Bar Preview -->
+        <nav class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-1.5 grid grid-cols-4 gap-1 text-center">
+          <button type="button" data-tab-jump="updates" class="bnav-btn py-1.5 rounded-xl text-xs font-semibold cursor-pointer">Home</button>
+          <button type="button" data-tab-jump="bookmarks" class="bnav-btn py-1.5 rounded-xl text-xs font-semibold cursor-pointer">Saved</button>
+          <button type="button" data-tab-jump="history" class="bnav-btn py-1.5 rounded-xl text-xs font-semibold cursor-pointer">History</button>
+          <button type="button" data-tab-jump="profile" class="bnav-btn py-1.5 rounded-xl text-xs font-semibold cursor-pointer">Profile</button>
+        </nav>
+
+        <div id="toast" class="hidden text-center text-xs font-semibold px-3 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)]"></div>
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    const TAB_META = {
+      bookmarks: { en: "Saved Bookmarks", hi: "सहेजे गए बुकमार्क" },
+      history: { en: "Test History", hi: "टेस्ट इतिहास" },
+      profile: { en: "Profile & Device", hi: "प्रोफ़ाइल और डिवाइस" },
+      updates: { en: "Updates & Notices", hi: "अपडेट और सूचनाएँ" },
+      empty: { en: "First-Time Setup", hi: "पहली बार सेटअप" },
+      report: { en: "Report Question", hi: "प्रश्न रिपोर्ट करें" }
+    };
+
+    let bookmarks = [
+      { id: "b1", subject: "Polity", chapter: "Fundamental Rights", q: "Which writ prevents a lower court from exceeding its jurisdiction?", ans: "B: Prohibition", showAns: false },
+      { id: "b2", subject: "History", chapter: "Revolt of 1857", q: "Who led the Revolt of 1857 in Kanpur?", ans: "A: Nana Saheb", showAns: false },
+      { id: "b3", subject: "Current Affairs", chapter: "Dec 2026 Pack", q: "Which mission marked India's latest solar observation milestone?", ans: "C: Aditya-L1", showAns: false }
+    ];
+
+    const HISTORY = [
+      { title: "Fundamental Rights", date: "Today • 09:15 AM", score: "4/5", pct: 80, time: "02:48" },
+      { title: "Revolt of 1857", date: "Yesterday", score: "15/20", pct: 75, time: "09:12" },
+      { title: "Number Series", date: "22 Dec", score: "27/30", pct: 90, time: "14:05" },
+      { title: "Directive Principles", date: "21 Dec", score: "13/22", pct: 59, time: "11:40" },
+      { title: "December Digest", date: "20 Dec", score: "24/30", pct: 80, time: "12:18" },
+      { title: "Historical Background", date: "19 Dec", score: "21/25", pct: 84, time: "10:33" }
+    ];
+
+    let reports = [
+      { q: "Q7 • Modern History", type: "Typo / Spelling", status: "Sent" }
+    ];
+
+    let state = {
+      tab: "bookmarks",
+      lang: "en",
+      dark: false,
+      subj: "all",
+      issue: "Wrong Answer",
+      fontIdx: 1,
+      mobileFrame: true
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 1800);
+    }
+
+    function setTab(tab) {
+      state.tab = tab;
+      Object.keys(TAB_META).forEach((k) => $(`panel-${k}`).classList.toggle("hidden", k !== tab));
+      document.querySelectorAll(".tab-pill").forEach((b) => {
+        const active = b.dataset.tab === tab;
+        b.className = active
+          ? "tab-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "tab-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer";
+      });
+      document.querySelectorAll(".bnav-btn").forEach((b) => {
+        const active = b.dataset.tabJump === tab;
+        b.style.background = active ? "var(--primary)" : "transparent";
+        b.style.color = active ? "var(--primary-foreground)" : "var(--muted-foreground)";
+      });
+      $("headerTitle").textContent = TAB_META[tab][state.lang];
+    }
+
+    function renderBookmarks() {
+      const q = $("bmSearch").value.trim().toLowerCase();
+      const filtered = bookmarks.filter((b) => {
+        if (state.subj !== "all" && b.subject !== state.subj) return false;
+        if (q && !b.q.toLowerCase().includes(q) && !b.chapter.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      $("bmTotal").textContent = String(bookmarks.length);
+
+      document.querySelectorAll(".subj-chip").forEach((c) => {
+        const active = c.dataset.subj === state.subj;
+        c.className = active
+          ? "subj-chip px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "subj-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer";
+      });
+
+      const list = $("bmList");
+      list.innerHTML = "";
+      if (filtered.length === 0) {
+        const e = document.createElement("div");
+        e.className = "bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 text-center text-xs text-[var(--muted-foreground)]";
+        e.textContent = "No bookmarked questions found.";
+        list.appendChild(e);
+        return;
+      }
+
+      filtered.forEach((b) => {
+        const card = document.createElement("article");
+        card.className = "bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2";
+
+        const top = document.createElement("div");
+        top.className = "flex items-center justify-between gap-2 text-xs";
+        const tag = document.createElement("span");
+        tag.className = "font-semibold px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]";
+        tag.textContent = `${b.subject} • ${b.chapter}`;
+
+        const unflag = document.createElement("button");
+        unflag.type = "button";
+        unflag.className = "text-[var(--warning)] font-bold cursor-pointer";
+        unflag.textContent = "★ Remove";
+        unflag.addEventListener("click", () => {
+          bookmarks = bookmarks.filter((x) => x.id !== b.id);
+          renderBookmarks();
+          toast("Removed from bookmarks");
+        });
+        top.append(tag, unflag);
+
+        const qEl = document.createElement("p");
+        qEl.className = "text-xs font-semibold leading-snug";
+        qEl.textContent = b.q;
+
+        card.append(top, qEl);
+
+        if (b.showAns) {
+          const ans = document.createElement("div");
+          ans.className = "rounded-xl px-3 py-2 text-xs font-semibold border border-[var(--success)] text-[var(--success)]";
+          ans.style.background = "color-mix(in srgb, var(--success) 10%, transparent)";
+          ans.textContent = `✓ ${b.ans}`;
+          card.appendChild(ans);
+        }
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "text-xs font-semibold text-[var(--link)] cursor-pointer";
+        btn.textContent = b.showAns ? "Hide Answer" : "Reveal Answer";
+        btn.addEventListener("click", () => { b.showAns = !b.showAns; renderBookmarks(); });
+        card.appendChild(btn);
+
+        list.appendChild(card);
+      });
+    }
+
+    function renderHistory() {
+      const bars = $("trendBars");
+      bars.innerHTML = "";
+      HISTORY.slice().reverse().forEach((h) => {
+        const col = document.createElement("div");
+        col.className = "flex flex-col items-center gap-1 h-full justify-end";
+        const pctLbl = document.createElement("span");
+        pctLbl.className = "text-xs font-mono text-[var(--muted-foreground)]";
+        pctLbl.textContent = `${h.pct}%`;
+        const bar = document.createElement("div");
+        bar.className = "w-full rounded-t-lg";
+        bar.style.height = `${Math.max(16, Math.round(h.pct * 0.72))}px`;
+        bar.style.background = h.pct >= 80 ? "var(--success)" : h.pct >= 65 ? "var(--primary)" : "var(--warning)";
+        col.append(pctLbl, bar);
+        bars.appendChild(col);
+      });
+
+      const list = $("historyList");
+      list.innerHTML = "";
+      HISTORY.forEach((h) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "w-full text-left bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 flex items-center justify-between gap-2 cursor-pointer";
+        const left = document.createElement("div");
+        left.className = "min-w-0";
+        const t = document.createElement("p");
+        t.className = "text-xs font-bold truncate";
+        t.textContent = h.title;
+        const sub = document.createElement("p");
+        sub.className = "text-xs text-[var(--muted-foreground)]";
+        sub.textContent = `${h.date} • ⏱ ${h.time}`;
+        left.append(t, sub);
+
+        const right = document.createElement("div");
+        right.className = "text-right shrink-0";
+        const s = document.createElement("p");
+        s.className = "text-xs font-bold tabular-nums";
+        s.style.color = h.pct >= 80 ? "var(--success)" : h.pct >= 65 ? "var(--primary)" : "var(--warning)";
+        s.textContent = `${h.pct}%`;
+        const sc = document.createElement("p");
+        sc.className = "text-xs font-mono text-[var(--muted-foreground)]";
+        sc.textContent = h.score;
+        right.append(s, sc);
+
+        btn.append(left, right);
+        btn.addEventListener("click", () => toast(`Opens saved review: ${h.title}`));
+        list.appendChild(btn);
+      });
+    }
+
+    function renderIssueButtons() {
+      document.querySelectorAll(".issue-btn").forEach((b) => {
+        const active = b.dataset.issue === state.issue;
+        b.style.borderColor = active ? "var(--primary)" : "var(--border)";
+        b.style.background = active ? "color-mix(in srgb, var(--primary) 12%, transparent)" : "var(--background)";
+        b.style.color = active ? "var(--primary)" : "var(--foreground)";
+      });
+    }
+
+    function renderReports() {
+      const list = $("reportsList");
+      list.innerHTML = "";
+      reports.forEach((r) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)] last:border-0 last:pb-0";
+        const left = document.createElement("div");
+        left.className = "min-w-0";
+        const q = document.createElement("p");
+        q.className = "font-semibold truncate";
+        q.textContent = r.q;
+        const tp = document.createElement("p");
+        tp.className = "text-[var(--muted-foreground)]";
+        tp.textContent = r.type;
+        left.append(q, tp);
+
+        const st = document.createElement("span");
+        st.className = "font-semibold px-2 py-0.5 rounded-md border shrink-0";
+        const ok = r.status === "Sent";
+        st.style.color = ok ? "var(--success)" : "var(--warning)";
+        st.style.borderColor = ok ? "var(--success)" : "var(--warning)";
+        st.textContent = r.status;
+        row.append(left, st);
+        list.appendChild(row);
+      });
+    }
+
+    function applyLang(lang) {
+      state.lang = lang;
+      $("headerTitle").textContent = TAB_META[state.tab][lang];
+      $("headerSub").textContent = lang === "hi" ? "परीक्षावाला" : "Parikshawala";
+      $("t-bmSaved").textContent = lang === "hi" ? "फ़्लैग किए गए प्रश्न" : "Flagged Questions";
+      $("t-bmSub").textContent = lang === "hi" ? "ऑफ़लाइन रिवीजन के लिए सहेजे गए" : "Saved offline for quick revision";
+      const enActive = lang === "en";
+      $("langEn").className = enActive
+        ? "px-1.5 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+      $("langHi").className = !enActive
+        ? "px-1.5 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+    }
+
+    // Events
+    document.querySelectorAll(".tab-pill").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+    document.querySelectorAll(".bnav-btn").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tabJump)));
+    document.querySelectorAll(".subj-chip").forEach((c) => c.addEventListener("click", () => { state.subj = c.dataset.subj; renderBookmarks(); }));
+    document.querySelectorAll(".quick-toast").forEach((b) => b.addEventListener("click", () => toast(b.dataset.toast)));
+    document.querySelectorAll(".issue-btn").forEach((b) => b.addEventListener("click", () => { state.issue = b.dataset.issue; renderIssueButtons(); }));
+
+    $("bmSearch").addEventListener("input", renderBookmarks);
+    $("startFlaggedBtn").addEventListener("click", () => toast(`Starts revision quiz (${bookmarks.length} Qs)`));
+    $("copyIdBtn").addEventListener("click", () => toast("Device ID copied!"));
+    $("langEn").addEventListener("click", () => applyLang("en"));
+    $("langHi").addEventListener("click", () => applyLang("hi"));
+
+    $("themeBtn").addEventListener("click", () => {
+      state.dark = !state.dark;
+      $("appFrame").setAttribute("data-preview-theme", state.dark ? "dark" : "light");
+      $("themeIcon").textContent = state.dark ? "☀" : "☾";
+      toast(state.dark ? "Dark mode preview" : "Light mode preview");
+    });
+
+    $("downloadUpdBtn").addEventListener("click", () => {
+      $("updateActions").classList.add("hidden");
+      $("dlProgressWrap").classList.remove("hidden");
+      let p = 25;
+      const timer = setInterval(() => {
+        $("dlBar").style.width = `${p}%`;
+        $("dlStatus").textContent = p < 100 ? `Downloading & verifying... ${p}%` : "✓ Updated to v1.0.3!";
+        if (p >= 100) {
+          clearInterval(timer);
+          toast("Pack v1.0.3 saved offline");
+        }
+        p += 25;
+      }, 320);
+    });
+    $("laterBtn").addEventListener("click", () => { $("updateCard").classList.add("hidden"); toast("Dismissed for now"); });
+
+    $("submitReportBtn").addEventListener("click", () => {
+      reports.unshift({ q: "Q3 • Fundamental Rights", type: state.issue, status: "Queued" });
+      $("reportNote").value = "";
+      renderReports();
+      toast("Report queued — syncs when online");
+    });
+
+    $("fontDec").addEventListener("click", () => {
+      state.fontIdx = Math.max(0, state.fontIdx - 1);
+      $("appFrame").style.fontSize = ["12px", "14px", "16px"][state.fontIdx];
+    });
+    $("fontInc").addEventListener("click", () => {
+      state.fontIdx = Math.min(2, state.fontIdx + 1);
+      $("appFrame").style.fontSize = ["12px", "14px", "16px"][state.fontIdx];
+    });
+    $("frameToggle").addEventListener("click", () => {
+      state.mobileFrame = !state.mobileFrame;
+      $("appFrame").style.maxWidth = state.mobileFrame ? "390px" : "100%";
+      $("frameToggle").textContent = state.mobileFrame ? "Mobile Width (390px)" : "Full Width";
+    });
+
+    // Init
+    applyLang("en");
+    setTab("bookmarks");
+    renderBookmarks();
+    renderHistory();
+    renderIssueButtons();
+    renderReports();
+  </script>
+</body>
+</html>

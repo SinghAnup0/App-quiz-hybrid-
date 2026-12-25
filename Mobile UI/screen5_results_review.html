@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screen 5: Results &amp; Review — Parikshawala UI</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-4xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- Review Controls (Not part of actual app UI) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">
+          UI Review • Screen 5: Results &amp; Review Audit
+        </span>
+        <div class="flex items-center gap-2">
+          <button id="frameToggle" type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
+            Mobile Width (390px)
+          </button>
+          <span class="text-xs px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)]">
+            Drive-ready UI
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button data-preset="strong" type="button" class="preset-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Strong (4/5)</button>
+        <button data-preset="average" type="button" class="preset-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Average (3/5)</button>
+        <button data-preset="low" type="button" class="preset-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Needs Review (2/5)</button>
+      </div>
+    </section>
+
+    <!-- App Preview Frame -->
+    <div id="appFrame" class="mx-auto transition-all duration-200 border border-[var(--border)] rounded-3xl overflow-hidden bg-[var(--background)] shadow-sm" style="max-width: 390px;">
+
+      <!-- App Sticky Navbar -->
+      <header class="bg-[var(--card)] border-b border-[var(--border)] px-3 h-14 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="backBtn" type="button" aria-label="Back to chapters"
+            class="w-8 h-8 rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] flex items-center justify-center shrink-0 cursor-pointer">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <div class="min-w-0 leading-tight">
+            <p id="t-pageTitle" class="text-xs font-bold truncate">Evaluation Complete</p>
+            <p id="chapterSub" class="text-xs text-[var(--muted-foreground)] truncate">Fundamental Rights</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="fontDec" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">A-</button>
+            <button id="fontInc" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">A+</button>
+          </div>
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="langEn" type="button" class="px-2 h-7 rounded-md text-xs font-bold cursor-pointer">EN</button>
+            <button id="langHi" type="button" class="px-2 h-7 rounded-md text-xs font-bold cursor-pointer">HI</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Results Body -->
+      <main class="px-3.5 py-4 space-y-3.5">
+
+        <!-- Hero Score Card -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 space-y-4">
+          <div class="flex items-center gap-4">
+            <div class="relative w-20 h-20 shrink-0">
+              <svg viewBox="0 0 36 36" class="w-20 h-20 -rotate-90" aria-hidden="true">
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--secondary)" stroke-width="3.5" />
+                <circle id="scoreRing" cx="18" cy="18" r="15.5" fill="none" stroke="var(--success)" stroke-width="3.5"
+                  stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="19.5" />
+              </svg>
+              <span id="scorePct" class="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums">80%</span>
+            </div>
+
+            <div class="min-w-0 flex-1 space-y-1">
+              <p id="verdictTitle" class="text-base font-bold leading-tight">Great Performance!</p>
+              <p id="scoreLine" class="text-xs font-semibold tabular-nums text-[var(--foreground)]">Score: 4 / 5</p>
+              <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] font-mono flex-wrap">
+                <span>⏱ 02:48</span>
+                <span>•</span>
+                <span>~34s / Q</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4-Stat Breakdown -->
+          <div class="grid grid-cols-4 gap-1.5 text-center">
+            <div class="rounded-xl py-2 px-1 bg-[var(--secondary)]">
+              <p id="cntCorrect" class="text-sm font-bold tabular-nums text-[var(--success)]">4</p>
+              <p id="t-correctLbl" class="text-xs text-[var(--muted-foreground)]">Correct</p>
+            </div>
+            <div class="rounded-xl py-2 px-1 bg-[var(--secondary)]">
+              <p id="cntWrong" class="text-sm font-bold tabular-nums text-[var(--error)]">1</p>
+              <p id="t-wrongLbl" class="text-xs text-[var(--muted-foreground)]">Wrong</p>
+            </div>
+            <div class="rounded-xl py-2 px-1 bg-[var(--secondary)]">
+              <p id="cntSkipped" class="text-sm font-bold tabular-nums text-[var(--warning)]">0</p>
+              <p id="t-skipLbl" class="text-xs text-[var(--muted-foreground)]">Skipped</p>
+            </div>
+            <div class="rounded-xl py-2 px-1 bg-[var(--secondary)]">
+              <p id="cntFlagged" class="text-sm font-bold tabular-nums text-[var(--primary)]">1</p>
+              <p id="t-flagLbl" class="text-xs text-[var(--muted-foreground)]">Flag</p>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <button id="retryWrongBtn" type="button"
+                class="py-2.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-95 cursor-pointer">
+                Retry Wrong
+              </button>
+              <button id="retakeBtn" type="button"
+                class="py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
+                Retake All
+              </button>
+            </div>
+            <button id="chaptersBtn" type="button"
+              class="w-full py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
+              ← Back to Chapters
+            </button>
+          </div>
+        </section>
+
+        <!-- Quick Question Jump Strip -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="t-jumpTitle" class="font-bold text-[var(--muted-foreground)] uppercase tracking-wide">Question Map</span>
+            <button id="toggleNotesBtn" type="button" class="text-xs font-semibold text-[var(--link)] cursor-pointer">
+              Hide Explanations
+            </button>
+          </div>
+          <div id="jumpStrip" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+        </section>
+
+        <!-- Review Section Header + Filter Chips -->
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <h2 id="t-auditTitle" class="font-bold text-[var(--muted-foreground)] uppercase tracking-wide">Question Review Audit</h2>
+            <span id="reviewCount" class="font-mono text-[var(--muted-foreground)]">5 shown</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button data-filter="all" type="button" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">All</button>
+            <button data-filter="wrong" type="button" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">Wrong</button>
+            <button data-filter="correct" type="button" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">Correct</button>
+            <button data-filter="skipped" type="button" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">Skipped</button>
+            <button data-filter="flagged" type="button" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border cursor-pointer">Flagged</button>
+          </div>
+
+          <div id="reviewList" class="space-y-2.5"></div>
+
+          <div id="emptyFilter" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 text-center text-xs text-[var(--muted-foreground)]">
+            No questions match this filter.
+          </div>
+        </section>
+
+        <div id="toast" class="hidden text-center text-xs font-semibold px-3 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)]"></div>
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    const QUESTIONS = {
+      en: [
+        {
+          Question: "Which Article of the Indian Constitution abolishes 'Untouchability' and forbids its practice in any form?",
+          OptionA: "Article 14", OptionB: "Article 15", OptionC: "Article 17", OptionD: "Article 21",
+          Answer: "C",
+          Explanation: "Article 17 abolishes untouchability and makes its practice in any form an offence punishable by law.",
+          Exam: "SSC CGL 2023"
+        },
+        {
+          Question: "Right to Education (Article 21A) was added to the Constitution by which Amendment Act?",
+          OptionA: "42nd Amendment", OptionB: "44th Amendment", OptionC: "73rd Amendment", OptionD: "86th Amendment",
+          Answer: "D",
+          Explanation: "The 86th Constitutional Amendment Act, 2002 inserted Article 21A for free and compulsory education (ages 6–14).",
+          Exam: "UPSC Prelims"
+        },
+        {
+          Question: "Which writ is issued by a higher court to a lower court to prevent it from exceeding its jurisdiction?",
+          OptionA: "Mandamus", OptionB: "Prohibition", OptionC: "Habeas Corpus", OptionD: "Quo Warranto",
+          Answer: "B",
+          Explanation: "Prohibition stops a lower court or tribunal from continuing proceedings beyond its jurisdiction.",
+          Exam: "RRB NTPC"
+        },
+        {
+          Question: "Which Fundamental Right is available ONLY to citizens of India and NOT to foreigners?",
+          OptionA: "Equality before law (Article 14)",
+          OptionB: "Life & personal liberty (Article 21)",
+          OptionC: "No discrimination on religion, race, caste (Article 15)",
+          OptionD: "Freedom of conscience (Article 25)",
+          Answer: "C",
+          Explanation: "Articles 15, 16, 19, 29, and 30 are exclusively for Indian citizens.",
+          Exam: "UPPCS 2024"
+        },
+        {
+          Question: "Dr. B. R. Ambedkar described which Article as the 'Heart and Soul of the Constitution'?",
+          OptionA: "Article 19", OptionB: "Article 21", OptionC: "Article 32", OptionD: "Article 44",
+          Answer: "C",
+          Explanation: "Article 32 guarantees the Right to Constitutional Remedies via the Supreme Court.",
+          Exam: "SSC CHSL"
+        }
+      ],
+      hi: [
+        {
+          Question: "भारतीय संविधान का कौन सा अनुच्छेद 'अस्पृश्यता' का अंत करता है?",
+          OptionA: "अनुच्छेद 14", OptionB: "अनुच्छेद 15", OptionC: "अनुच्छेद 17", OptionD: "अनुच्छेद 21",
+          Answer: "C",
+          Explanation: "अनुच्छेद 17 अस्पृश्यता को समाप्त करता है और इसके आचरण को दंडनीय अपराध घोषित करता है।",
+          Exam: "SSC CGL 2023"
+        },
+        {
+          Question: "शिक्षा का अधिकार (अनुच्छेद 21A) किस संविधान संशोधन द्वारा जोड़ा गया?",
+          OptionA: "42वाँ संशोधन", OptionB: "44वाँ संशोधन", OptionC: "73वाँ संशोधन", OptionD: "86वाँ संशोधन",
+          Answer: "D",
+          Explanation: "86वें संविधान संशोधन अधिनियम, 2002 द्वारा 6–14 वर्ष के बच्चों हेतु शिक्षा को मौलिक अधिकार बनाया गया।",
+          Exam: "UPSC Prelims"
+        },
+        {
+          Question: "निचली अदालत को अधिकार क्षेत्र से बाहर जाने से रोकने हेतु कौन सी रिट जारी होती है?",
+          OptionA: "परमादेश", OptionB: "प्रतिषेध", OptionC: "बंदी प्रत्यक्षीकरण", OptionD: "अधिकार पृच्छा",
+          Answer: "B",
+          Explanation: "प्रतिषेध (Prohibition) रिट अधीनस्थ न्यायालय को क्षेत्राधिकार का अतिक्रमण करने से रोकती है।",
+          Exam: "RRB NTPC"
+        },
+        {
+          Question: "कौन सा मौलिक अधिकार केवल भारतीय नागरिकों को प्राप्त है?",
+          OptionA: "अनुच्छेद 14", OptionB: "अनुच्छेद 21", OptionC: "अनुच्छेद 15", OptionD: "अनुच्छेद 25",
+          Answer: "C",
+          Explanation: "अनुच्छेद 15, 16, 19, 29 और 30 केवल भारतीय नागरिकों को उपलब्ध हैं।",
+          Exam: "UPPCS 2024"
+        },
+        {
+          Question: "डॉ. अंबेडकर ने किस अनुच्छेद को 'संविधान की हृदय और आत्मा' कहा था?",
+          OptionA: "अनुच्छेद 19", OptionB: "अनुच्छेद 21", OptionC: "अनुच्छेद 32", OptionD: "अनुच्छेद 44",
+          Answer: "C",
+          Explanation: "अनुच्छेद 32 नागरिकों को सीधे सर्वोच्च न्यायालय जाने का संवैधानिक अधिकार देता है।",
+          Exam: "SSC CHSL"
+        }
+      ]
+    };
+
+    const PRESETS = {
+      strong: { answers: { 0: "C", 1: "D", 2: "A", 3: "C", 4: "C" }, flags: [2] },
+      average: { answers: { 0: "C", 1: "B", 2: "B", 3: "C" }, flags: [1, 4] },
+      low: { answers: { 0: "A", 1: "D", 2: "C", 4: "C" }, flags: [0, 2, 3] }
+    };
+
+    const I18N = {
+      en: {
+        pageTitle: "Evaluation Complete",
+        chapter: "Fundamental Rights",
+        correct: "Correct", wrong: "Wrong", skip: "Skipped", flag: "Flag",
+        retryWrong: "Retry Wrong", retake: "Retake All", chapters: "← Back to Chapters",
+        jumpTitle: "Question Map", auditTitle: "Question Review Audit",
+        hideNotes: "Hide Explanations", showNotes: "Show Explanations",
+        strong: "Great Performance!", avg: "Good Effort — Keep Practicing", low: "Review & Try Again",
+        explain: "Explanation"
+      },
+      hi: {
+        pageTitle: "मूल्यांकन पूर्ण",
+        chapter: "मौलिक अधिकार",
+        correct: "सही", wrong: "गलत", skip: "छोड़े", flag: "फ़्लैग",
+        retryWrong: "गलत दोहराएँ", retake: "फिर से दें", chapters: "← अध्यायों पर वापस जाएँ",
+        jumpTitle: "प्रश्न मानचित्र", auditTitle: "प्रश्न समीक्षा",
+        hideNotes: "व्याख्या छिपाएँ", showNotes: "व्याख्या दिखाएँ",
+        strong: "शानदार प्रदर्शन!", avg: "अच्छा प्रयास — अभ्यास जारी रखें", low: "समीक्षा करें और फिर प्रयास करें",
+        explain: "व्याख्या"
+      }
+    };
+
+    let state = {
+      lang: "en",
+      preset: "strong",
+      filter: "all",
+      showNotes: true,
+      fontIdx: 1,
+      mobileFrame: true
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 1800);
+    }
+
+    function getStatus(q, userAns) {
+      if (!userAns) return "skipped";
+      return userAns === q.Answer ? "correct" : "wrong";
+    }
+
+    function render() {
+      const list = QUESTIONS[state.lang];
+      const t = I18N[state.lang];
+      const preset = PRESETS[state.preset];
+      const answers = preset.answers;
+      const flags = new Set(preset.flags);
+
+      // Update preset pills
+      document.querySelectorAll(".preset-pill").forEach((b) => {
+        const active = b.dataset.preset === state.preset;
+        b.className = active
+          ? "preset-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "preset-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer";
+      });
+
+      // Lang toggle
+      const enActive = state.lang === "en";
+      $("langEn").className = enActive
+        ? "px-2 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-2 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+      $("langHi").className = !enActive
+        ? "px-2 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-2 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+
+      $("t-pageTitle").textContent = t.pageTitle;
+      $("chapterSub").textContent = t.chapter;
+      $("t-correctLbl").textContent = t.correct;
+      $("t-wrongLbl").textContent = t.wrong;
+      $("t-skipLbl").textContent = t.skip;
+      $("t-flagLbl").textContent = t.flag;
+      $("retryWrongBtn").textContent = t.retryWrong;
+      $("retakeBtn").textContent = t.retake;
+      $("chaptersBtn").textContent = t.chapters;
+      $("t-jumpTitle").textContent = t.jumpTitle;
+      $("t-auditTitle").textContent = t.auditTitle;
+      $("toggleNotesBtn").textContent = state.showNotes ? t.hideNotes : t.showNotes;
+
+      // Compute stats
+      let correct = 0, wrong = 0, skipped = 0;
+      list.forEach((q, idx) => {
+        const st = getStatus(q, answers[idx]);
+        if (st === "correct") correct += 1;
+        else if (st === "wrong") wrong += 1;
+        else skipped += 1;
+      });
+
+      const pct = Math.round((correct / list.length) * 100);
+      const circ = 97.4;
+      $("scoreRing").setAttribute("stroke-dashoffset", String(circ - (circ * pct) / 100));
+      $("scoreRing").setAttribute("stroke", pct >= 70 ? "var(--success)" : pct >= 50 ? "var(--warning)" : "var(--error)");
+      $("scorePct").textContent = `${pct}%`;
+      $("verdictTitle").textContent = pct >= 75 ? t.strong : pct >= 50 ? t.avg : t.low;
+      $("scoreLine").textContent = `${state.lang === "hi" ? "स्कोर" : "Score"}: ${correct} / ${list.length}`;
+      $("cntCorrect").textContent = String(correct);
+      $("cntWrong").textContent = String(wrong);
+      $("cntSkipped").textContent = String(skipped);
+      $("cntFlagged").textContent = String(flags.size);
+      $("retryWrongBtn").disabled = wrong === 0;
+      $("retryWrongBtn").style.opacity = wrong === 0 ? "0.45" : "1";
+
+      // Jump Strip
+      const strip = $("jumpStrip");
+      strip.innerHTML = "";
+      list.forEach((q, idx) => {
+        const st = getStatus(q, answers[idx]);
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "w-8 h-8 rounded-lg text-xs font-bold shrink-0 tabular-nums border cursor-pointer";
+        pill.textContent = flags.has(idx) ? `${idx + 1}★` : String(idx + 1);
+        const col = st === "correct" ? "var(--success)" : st === "wrong" ? "var(--error)" : "var(--warning)";
+        pill.style.color = col;
+        pill.style.borderColor = col;
+        pill.style.background = `color-mix(in srgb, ${col} 12%, transparent)`;
+        pill.addEventListener("click", () => {
+          state.filter = "all";
+          render();
+          const target = document.getElementById(`rev-q-${idx}`);
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+        strip.appendChild(pill);
+      });
+
+      // Filter Chips
+      document.querySelectorAll(".filter-chip").forEach((c) => {
+        const active = c.dataset.filter === state.filter;
+        c.className = active
+          ? "filter-chip px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "filter-chip px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer";
+      });
+
+      // Filtered Review List
+      const container = $("reviewList");
+      container.innerHTML = "";
+      const qSizes = ["12px", "13.5px", "15px", "17px"];
+
+      const rows = list
+        .map((q, idx) => ({ q, idx, st: getStatus(q, answers[idx]), ans: answers[idx], flagged: flags.has(idx) }))
+        .filter((row) => {
+          if (state.filter === "all") return true;
+          if (state.filter === "flagged") return row.flagged;
+          return row.st === state.filter;
+        });
+
+      $("reviewCount").textContent = `${rows.length} shown`;
+      $("emptyFilter").classList.toggle("hidden", rows.length > 0);
+
+      rows.forEach(({ q, idx, st, ans, flagged }) => {
+        const card = document.createElement("article");
+        card.id = `rev-q-${idx}`;
+        card.className = "bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5";
+
+        const head = document.createElement("div");
+        head.className = "flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)] flex-wrap";
+
+        const left = document.createElement("div");
+        left.className = "flex items-center gap-1.5";
+        const qNum = document.createElement("span");
+        qNum.className = "text-xs font-bold text-[var(--muted-foreground)]";
+        qNum.textContent = `Q${idx + 1}`;
+        left.appendChild(qNum);
+
+        if (q.Exam) {
+          const exam = document.createElement("span");
+          exam.className = "text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]";
+          exam.textContent = q.Exam;
+          left.appendChild(exam);
+        }
+
+        const badge = document.createElement("span");
+        badge.className = "text-xs font-bold px-2 py-0.5 rounded-md border";
+        const col = st === "correct" ? "var(--success)" : st === "wrong" ? "var(--error)" : "var(--warning)";
+        const lbl = st === "correct" ? t.correct : st === "wrong" ? t.wrong : t.skip;
+        badge.style.color = col;
+        badge.style.borderColor = col;
+        badge.style.background = `color-mix(in srgb, ${col} 12%, transparent)`;
+        badge.textContent = flagged ? `${lbl} • ★` : lbl;
+
+        head.append(left, badge);
+
+        const qText = document.createElement("p");
+        qText.className = "font-semibold leading-snug";
+        qText.style.fontSize = qSizes[state.fontIdx];
+        qText.textContent = q.Question;
+
+        const answersWrap = document.createElement("div");
+        answersWrap.className = "space-y-1.5";
+
+        const corRow = document.createElement("div");
+        corRow.className = "rounded-xl px-3 py-2 text-xs font-semibold border border-[var(--success)] text-[var(--success)]";
+        corRow.style.background = "color-mix(in srgb, var(--success) 10%, transparent)";
+        corRow.textContent = `✓ ${q.Answer}: ${q[`Option${q.Answer}`]}`;
+        answersWrap.appendChild(corRow);
+
+        if (st !== "correct") {
+          const uCol = st === "skipped" ? "var(--warning)" : "var(--error)";
+          const uRow = document.createElement("div");
+          uRow.className = "rounded-xl px-3 py-2 text-xs font-semibold border";
+          uRow.style.color = uCol;
+          uRow.style.borderColor = uCol;
+          uRow.style.background = `color-mix(in srgb, ${uCol} 10%, transparent)`;
+          uRow.textContent = st === "skipped"
+            ? (state.lang === "hi" ? "छोड़ा गया (कोई उत्तर नहीं)" : "Skipped (not attempted)")
+            : `✕ ${ans}: ${q[`Option${ans}`]}`;
+          answersWrap.appendChild(uRow);
+        }
+
+        card.append(head, qText, answersWrap);
+
+        if (state.showNotes && q.Explanation) {
+          const exp = document.createElement("div");
+          exp.className = "rounded-xl p-2.5 bg-[var(--secondary)] text-xs leading-relaxed text-[var(--muted-foreground)]";
+          const expTitle = document.createElement("span");
+          expTitle.className = "font-bold text-[var(--foreground)]";
+          expTitle.textContent = `${t.explain}: `;
+          const expBody = document.createElement("span");
+          expBody.textContent = q.Explanation;
+          exp.append(expTitle, expBody);
+          card.appendChild(exp);
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    // Events
+    document.querySelectorAll(".preset-pill").forEach((b) =>
+      b.addEventListener("click", () => { state.preset = b.dataset.preset; render(); })
+    );
+    document.querySelectorAll(".filter-chip").forEach((c) =>
+      c.addEventListener("click", () => { state.filter = c.dataset.filter; render(); })
+    );
+    $("toggleNotesBtn").addEventListener("click", () => { state.showNotes = !state.showNotes; render(); });
+    $("retryWrongBtn").addEventListener("click", () => toast("Opens Screen 4 with wrong questions only"));
+    $("retakeBtn").addEventListener("click", () => toast("Restarts chapter in Screen 4"));
+    $("chaptersBtn").addEventListener("click", () => toast("Returns to Screen 3: Chapters"));
+    $("backBtn").addEventListener("click", () => toast("Returns to Screen 3: Chapters"));
+    $("langEn").addEventListener("click", () => { state.lang = "en"; render(); });
+    $("langHi").addEventListener("click", () => { state.lang = "hi"; render(); });
+    $("fontDec").addEventListener("click", () => { state.fontIdx = Math.max(0, state.fontIdx - 1); render(); });
+    $("fontInc").addEventListener("click", () => { state.fontIdx = Math.min(3, state.fontIdx + 1); render(); });
+    $("frameToggle").addEventListener("click", () => {
+      state.mobileFrame = !state.mobileFrame;
+      $("appFrame").style.maxWidth = state.mobileFrame ? "390px" : "100%";
+      $("frameToggle").textContent = state.mobileFrame ? "Mobile Width (390px)" : "Full Width";
+    });
+
+    render();
+  </script>
+</body>
+</html>

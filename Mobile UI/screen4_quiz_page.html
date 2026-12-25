@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screen 4: Quiz / MCQ Page — Parikshawala UI</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-4xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- Review Controls (Not part of actual app UI) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">
+          UI Review • Screen 4: Quiz / MCQ Page
+        </span>
+        <div class="flex items-center gap-2">
+          <button id="frameToggle" type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
+            Mobile Width (390px)
+          </button>
+          <span class="text-xs px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)]">
+            Drive-ready UI
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button id="modePractice" type="button" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Practice Mode (Instant Answer)</button>
+        <button id="modeExam" type="button" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border cursor-pointer">Exam Mode (Submit to Score)</button>
+      </div>
+    </section>
+
+    <!-- App Preview Frame -->
+    <div id="appFrame" class="mx-auto transition-all duration-200 border border-[var(--border)] rounded-3xl overflow-hidden bg-[var(--background)] shadow-sm" style="max-width: 390px;">
+
+      <!-- App Sticky Navbar -->
+      <header class="bg-[var(--card)] border-b border-[var(--border)] px-3 h-14 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="backBtn" type="button" aria-label="Back to chapters"
+            class="w-8 h-8 rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] flex items-center justify-center shrink-0 cursor-pointer">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <div class="min-w-0 leading-tight">
+            <p id="chapterTitle" class="text-xs font-bold truncate">Fundamental Rights</p>
+            <p id="qCounterTop" class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums truncate">Q 1 / 5</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="fontDec" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">A-</button>
+            <button id="fontInc" type="button" class="px-1.5 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">A+</button>
+          </div>
+          <div class="flex items-center bg-[var(--secondary)] border border-[var(--border)] rounded-lg p-0.5">
+            <button id="langEn" type="button" class="px-2 h-7 rounded-md text-xs font-bold cursor-pointer">EN</button>
+            <button id="langHi" type="button" class="px-2 h-7 rounded-md text-xs font-bold cursor-pointer">HI</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Quiz Content -->
+      <main class="px-3.5 py-3.5 space-y-3">
+
+        <!-- Live Scoreboard / Timer / Grid Bar -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <!-- Practice Mode Live Stats -->
+            <div id="practiceStats" class="flex items-center gap-1.5 text-xs font-bold tabular-nums">
+              <span class="px-2 py-1 rounded-lg border border-[var(--success)] text-[var(--success)]"
+                style="background: color-mix(in srgb, var(--success) 10%, transparent);">
+                ✓ <span id="statCorrect">0</span>
+              </span>
+              <span class="px-2 py-1 rounded-lg border border-[var(--error)] text-[var(--error)]"
+                style="background: color-mix(in srgb, var(--error) 10%, transparent);">
+                ✕ <span id="statWrong">0</span>
+              </span>
+              <span class="px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--primary)] border border-[var(--border)]">
+                <span id="statAcc">0</span>%
+              </span>
+            </div>
+
+            <!-- Exam Mode Stats -->
+            <div id="examStats" class="hidden flex items-center gap-1.5 text-xs font-bold tabular-nums">
+              <span class="px-2 py-1 rounded-lg bg-[var(--secondary)] border border-[var(--border)]">
+                <span id="statAnswered">0</span>/<span id="statTotal">5</span> <span id="t-answeredLabel" class="font-medium text-[var(--muted-foreground)]">Done</span>
+              </span>
+            </div>
+
+            <!-- Right Utilities: Timer, Flag, Matrix Grid -->
+            <div class="flex items-center gap-1.5">
+              <span id="timerPill" class="px-2 py-1 rounded-lg text-xs font-mono tabular-nums bg-[var(--secondary)] border border-[var(--border)] text-[var(--muted-foreground)]">
+                00:00
+              </span>
+              <button id="flagBtn" type="button" title="Flag question"
+                class="px-2 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+                ☆
+              </button>
+              <button id="matrixToggleBtn" type="button"
+                class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
+                Grid
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Track -->
+          <div class="w-full h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+            <div id="progressBar" class="h-full bg-[var(--primary)] rounded-full transition-all duration-300" style="width: 20%"></div>
+          </div>
+
+          <!-- Collapsible Nav Matrix -->
+          <div id="matrixDrawer" class="hidden pt-2.5 border-t border-[var(--border)] space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2.5 text-xs text-[var(--muted-foreground)] flex-wrap">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--success)]"></span>OK</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--error)]"></span>Wrong</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--warning)]"></span>Flag</span>
+              </div>
+              <button id="matrixSubmitBtn" type="button"
+                class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--error)] text-[var(--error)] cursor-pointer"
+                style="background: color-mix(in srgb, var(--error) 8%, transparent);">
+                Submit Test
+              </button>
+            </div>
+            <div id="matrixGrid" class="grid grid-cols-5 gap-2"></div>
+          </div>
+        </section>
+
+        <!-- Question Card -->
+        <article class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 space-y-3.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span id="examTag" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold uppercase tracking-wide border border-[var(--primary)] text-[var(--primary)]"
+              style="background: color-mix(in srgb, var(--primary) 10%, transparent);">
+              SSC CGL 2023
+            </span>
+            <span id="qBadgeRight" class="text-xs font-medium text-[var(--muted-foreground)]">Single Choice</span>
+          </div>
+
+          <h2 id="questionText" class="font-bold leading-snug">Loading question...</h2>
+
+          <!-- Options (A-E) -->
+          <div id="optionsList" class="space-y-2.5"></div>
+        </article>
+
+        <!-- Explanation / Note Panel -->
+        <section id="explainPanel" class="hidden bg-[var(--card)] border border-[var(--success)] rounded-2xl p-4 space-y-1.5"
+          style="background: color-mix(in srgb, var(--success) 7%, var(--card));">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="explainHeading" class="text-xs font-bold uppercase tracking-wide text-[var(--success)]">Detailed Explanation</h3>
+            <button id="closeNoteBtn" type="button" class="text-xs font-semibold text-[var(--muted-foreground)] cursor-pointer">Hide</button>
+          </div>
+          <p id="explainText" class="leading-relaxed text-[var(--foreground)]"></p>
+        </section>
+
+        <!-- Bottom Action Bar -->
+        <nav class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-2.5 flex items-center justify-between gap-2">
+          <button id="prevBtn" type="button"
+            class="px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] disabled:opacity-40 cursor-pointer">
+            ← Prev
+          </button>
+
+          <div class="flex items-center gap-1.5">
+            <button id="noteBtn" type="button"
+              class="px-3 py-2.5 rounded-xl text-xs font-semibold border border-[var(--warning)] text-[var(--warning)] cursor-pointer"
+              style="background: color-mix(in srgb, var(--warning) 10%, transparent);">
+              Note
+            </button>
+            <button id="clearBtn" type="button"
+              class="hidden px-3 py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">
+              Clear
+            </button>
+            <button id="nextBtn" type="button"
+              class="px-4 py-2.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Next →
+            </button>
+          </div>
+        </nav>
+
+        <!-- Submit Confirm Modal -->
+        <div id="submitModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.45);">
+          <div class="w-full max-w-xs bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 space-y-4 shadow-lg text-center">
+            <div class="space-y-1">
+              <h3 id="t-submitTitle" class="text-base font-bold">Submit Test?</h3>
+              <p id="t-submitSub" class="text-xs text-[var(--muted-foreground)]">Review your progress before finishing.</p>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <div class="rounded-xl p-2 bg-[var(--secondary)]">
+                <p id="sumDone" class="text-sm font-bold tabular-nums text-[var(--success)]">0</p>
+                <p class="text-[var(--muted-foreground)]">Done</p>
+              </div>
+              <div class="rounded-xl p-2 bg-[var(--secondary)]">
+                <p id="sumLeft" class="text-sm font-bold tabular-nums text-[var(--warning)]">0</p>
+                <p class="text-[var(--muted-foreground)]">Left</p>
+              </div>
+              <div class="rounded-xl p-2 bg-[var(--secondary)]">
+                <p id="sumFlag" class="text-sm font-bold tabular-nums text-[var(--primary)]">0</p>
+                <p class="text-[var(--muted-foreground)]">Flag</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="cancelSubmitBtn" type="button" class="py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] cursor-pointer">Continue</button>
+              <button id="confirmSubmitBtn" type="button" class="py-2.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Finish</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="toast" class="hidden text-center text-xs font-semibold px-3 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)]"></div>
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    const QUESTIONS = {
+      en: [
+        {
+          Question: "Which Article of the Indian Constitution abolishes 'Untouchability' and forbids its practice in any form?",
+          OptionA: "Article 14",
+          OptionB: "Article 15",
+          OptionC: "Article 17",
+          OptionD: "Article 21",
+          OptionE: "",
+          Answer: "C",
+          Explanation: "Article 17 of the Indian Constitution abolishes untouchability and declares that its practice in any form is an offence punishable by law.",
+          Exam: "SSC CGL 2023"
+        },
+        {
+          Question: "Right to Education (Article 21A) was added to the Constitution by which Amendment Act?",
+          OptionA: "42nd Amendment",
+          OptionB: "44th Amendment",
+          OptionC: "73rd Amendment",
+          OptionD: "86th Amendment",
+          OptionE: "91st Amendment",
+          Answer: "D",
+          Explanation: "The 86th Constitutional Amendment Act, 2002 inserted Article 21A, making free and compulsory education a fundamental right for children aged 6 to 14.",
+          Exam: "UPSC Prelims"
+        },
+        {
+          Question: "Which writ is issued by a higher court to a lower court to prevent it from exceeding its jurisdiction?",
+          OptionA: "Mandamus",
+          OptionB: "Prohibition",
+          OptionC: "Habeas Corpus",
+          OptionD: "Quo Warranto",
+          OptionE: "#VALUE!",
+          Answer: "B",
+          Explanation: "Prohibition is issued by a higher court to a lower court or tribunal to stop proceedings that exceed its jurisdiction.",
+          Exam: "RRB NTPC"
+        },
+        {
+          Question: "Which Fundamental Right is available ONLY to citizens of India and NOT to foreigners?",
+          OptionA: "Equality before law (Article 14)",
+          OptionB: "Protection of life and personal liberty (Article 21)",
+          OptionC: "Prohibition of discrimination on grounds of religion, race, caste (Article 15)",
+          OptionD: "Freedom of conscience (Article 25)",
+          OptionE: "",
+          Answer: "C",
+          Explanation: "Articles 15, 16, 19, 29, and 30 are available exclusively to Indian citizens, while Articles 14, 20, 21, 21A, 22, 23, 24, 25–28 apply to all persons.",
+          Exam: "UPPCS 2024"
+        },
+        {
+          Question: "Dr. B. R. Ambedkar described which Article as the 'Heart and Soul of the Constitution'?",
+          OptionA: "Article 19",
+          OptionB: "Article 21",
+          OptionC: "Article 32",
+          OptionD: "Article 44",
+          OptionE: "",
+          Answer: "C",
+          Explanation: "Article 32 guarantees the Right to Constitutional Remedies, enabling citizens to move the Supreme Court directly for enforcement of Fundamental Rights.",
+          Exam: "SSC CHSL"
+        }
+      ],
+      hi: [
+        {
+          Question: "भारतीय संविधान का कौन सा अनुच्छेद 'अस्पृश्यता' का अंत करता है और किसी भी रूप में इसके आचरण को निषिद्ध करता है?",
+          OptionA: "अनुच्छेद 14",
+          OptionB: "अनुच्छेद 15",
+          OptionC: "अनुच्छेद 17",
+          OptionD: "अनुच्छेद 21",
+          OptionE: "",
+          Answer: "C",
+          Explanation: "अनुच्छेद 17 अस्पृश्यता को समाप्त करता है और किसी भी रूप में इसका आचरण कानून द्वारा दंडनीय अपराध घोषित करता है।",
+          Exam: "SSC CGL 2023"
+        },
+        {
+          Question: "शिक्षा का अधिकार (अनुच्छेद 21A) किस संविधान संशोधन अधिनियम द्वारा जोड़ा गया?",
+          OptionA: "42वाँ संशोधन",
+          OptionB: "44वाँ संशोधन",
+          OptionC: "73वाँ संशोधन",
+          OptionD: "86वाँ संशोधन",
+          OptionE: "91वाँ संशोधन",
+          Answer: "D",
+          Explanation: "86वें संविधान संशोधन अधिनियम, 2002 द्वारा अनुच्छेद 21A जोड़ा गया, जिससे 6 से 14 वर्ष के बच्चों के लिए निःशुल्क एवं अनिवार्य शिक्षा मौलिक अधिकार बन गई।",
+          Exam: "UPSC Prelims"
+        },
+        {
+          Question: "किसी निचली अदालत को अपने अधिकार क्षेत्र से बाहर जाने से रोकने के लिए उच्च न्यायालय कौन सी रिट जारी करता है?",
+          OptionA: "परमादेश (Mandamus)",
+          OptionB: "प्रतिषेध (Prohibition)",
+          OptionC: "बंदी प्रत्यक्षीकरण (Habeas Corpus)",
+          OptionD: "अधिकार पृच्छा (Quo Warranto)",
+          OptionE: "#VALUE!",
+          Answer: "B",
+          Explanation: "प्रतिषेध (Prohibition) रिट उच्च न्यायालय द्वारा अधीनस्थ न्यायालय को अपने क्षेत्राधिकार का अतिक्रमण करने से रोकने हेतु जारी की जाती है।",
+          Exam: "RRB NTPC"
+        },
+        {
+          Question: "निम्न में से कौन सा मौलिक अधिकार केवल भारतीय नागरिकों को प्राप्त है, विदेशियों को नहीं?",
+          OptionA: "विधि के समक्ष समता (अनुच्छेद 14)",
+          OptionB: "प्राण एवं दैहिक स्वतंत्रता (अनुच्छेद 21)",
+          OptionC: "धर्म, मूलवंश, जाति के आधार पर भेदभाव का निषेध (अनुच्छेद 15)",
+          OptionD: "अंतःकरण की स्वतंत्रता (अनुच्छेद 25)",
+          OptionE: "",
+          Answer: "C",
+          Explanation: "अनुच्छेद 15, 16, 19, 29 और 30 केवल भारतीय नागरिकों को प्राप्त हैं, जबकि 14, 20, 21 आदि सभी व्यक्तियों को उपलब्ध हैं।",
+          Exam: "UPPCS 2024"
+        },
+        {
+          Question: "डॉ. भीमराव अंबेडकर ने किस अनुच्छेद को 'संविधान की हृदय और आत्मा' कहा था?",
+          OptionA: "अनुच्छेद 19",
+          OptionB: "अनुच्छेद 21",
+          OptionC: "अनुच्छेद 32",
+          OptionD: "अनुच्छेद 44",
+          OptionE: "",
+          Answer: "C",
+          Explanation: "अनुच्छेद 32 संवैधानिक उपचारों का अधिकार देता है, जिसके अंतर्गत नागरिक मौलिक अधिकारों के उल्लंघन पर सीधे सर्वोच्च न्यायालय जा सकते हैं।",
+          Exam: "SSC CHSL"
+        }
+      ]
+    };
+
+    const Q_SIZES = ["13px", "15px", "17px", "19px", "21px"];
+    const O_SIZES = ["12px", "13px", "15px", "16px", "18px"];
+    const E_SIZES = ["12px", "12.5px", "14px", "15px", "16px"];
+
+    let state = {
+      lang: "en",
+      mode: "practice", // practice | exam
+      idx: 0,
+      answers: {}, // { [idx]: "A".."E" }
+      flags: new Set(),
+      noteOpen: false,
+      fontIdx: 1,
+      mobileFrame: true,
+      elapsed: 0
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 1800);
+    }
+
+    function fmtTime(s) {
+      return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    }
+
+    setInterval(() => {
+      state.elapsed += 1;
+      $("timerPill").textContent = fmtTime(state.elapsed);
+    }, 1000);
+
+    function getList() { return QUESTIONS[state.lang]; }
+
+    function getOption(q, ch) {
+      const val = q[`Option${ch}`];
+      if (!val) return "";
+      const s = String(val).trim();
+      return !s || s === "#VALUE!" ? "" : s;
+    }
+
+    function render() {
+      const list = getList();
+      const q = list[state.idx];
+      const total = list.length;
+      const picked = state.answers[state.idx];
+      const isPractice = state.mode === "practice";
+      const showResult = isPractice && Boolean(picked);
+
+      // Mode pills
+      $("modePractice").className = isPractice
+        ? "mode-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "mode-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer";
+      $("modeExam").className = !isPractice
+        ? "mode-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "mode-pill px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer";
+
+      // Lang toggle
+      const enActive = state.lang === "en";
+      $("langEn").className = enActive
+        ? "px-2 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-2 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+      $("langHi").className = !enActive
+        ? "px-2 h-7 rounded-md text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+        : "px-2 h-7 rounded-md text-xs font-bold text-[var(--muted-foreground)] cursor-pointer";
+
+      $("chapterTitle").textContent = state.lang === "hi" ? "मौलिक अधिकार" : "Fundamental Rights";
+      $("qCounterTop").textContent = `Q ${state.idx + 1} / ${total}`;
+      $("progressBar").style.width = `${Math.round(((state.idx + 1) / total) * 100)}%`;
+
+      // Stats
+      $("practiceStats").classList.toggle("hidden", !isPractice);
+      $("examStats").classList.toggle("hidden", isPractice);
+      $("noteBtn").classList.toggle("hidden", !isPractice);
+      $("clearBtn").classList.toggle("hidden", isPractice || !picked);
+
+      let cor = 0, wrg = 0, done = 0;
+      Object.entries(state.answers).forEach(([k, ch]) => {
+        const item = list[Number(k)];
+        if (!item) return;
+        done += 1;
+        if (ch === item.Answer) cor += 1;
+        else wrg += 1;
+      });
+      $("statCorrect").textContent = String(cor);
+      $("statWrong").textContent = String(wrg);
+      $("statAcc").textContent = String(done === 0 ? 0 : Math.round((cor / done) * 100));
+      $("statAnswered").textContent = String(done);
+      $("statTotal").textContent = String(total);
+
+      // Flag button
+      const flagged = state.flags.has(state.idx);
+      $("flagBtn").textContent = flagged ? "★" : "☆";
+      $("flagBtn").style.color = flagged ? "var(--warning)" : "var(--foreground)";
+      $("flagBtn").style.borderColor = flagged ? "var(--warning)" : "var(--border)";
+
+      // Question card
+      $("examTag").textContent = q.Exam || "";
+      $("examTag").classList.toggle("hidden", !q.Exam);
+      $("qBadgeRight").textContent = state.lang === "hi" ? "एकल विकल्प" : "Single Choice";
+      $("questionText").textContent = q.Question;
+      $("questionText").style.fontSize = Q_SIZES[state.fontIdx];
+
+      // Options A-E
+      const optBox = $("optionsList");
+      optBox.innerHTML = "";
+      ["A", "B", "C", "D", "E"].forEach((ch) => {
+        const text = getOption(q, ch);
+        if (!text) return;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "w-full text-left p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition cursor-pointer";
+
+        let bg = "var(--background)";
+        let bd = "var(--border)";
+        let badgeBg = "var(--secondary)";
+        let badgeFg = "var(--foreground)";
+        let mark = "";
+
+        if (showResult) {
+          btn.disabled = true;
+          if (ch === q.Answer) {
+            bg = "color-mix(in srgb, var(--success) 12%, transparent)";
+            bd = "var(--success)";
+            badgeBg = "var(--success)";
+            badgeFg = "#fff";
+            mark = "✓";
+          } else if (ch === picked) {
+            bg = "color-mix(in srgb, var(--error) 12%, transparent)";
+            bd = "var(--error)";
+            badgeBg = "var(--error)";
+            badgeFg = "#fff";
+            mark = "✕";
+          } else {
+            btn.style.opacity = "0.55";
+          }
+        } else if (ch === picked) {
+          bg = "color-mix(in srgb, var(--primary) 12%, transparent)";
+          bd = "var(--primary)";
+          badgeBg = "var(--primary)";
+          badgeFg = "var(--primary-foreground)";
+          mark = "●";
+        }
+
+        btn.style.background = bg;
+        btn.style.borderColor = bd;
+
+        const left = document.createElement("div");
+        left.className = "flex items-center gap-3 min-w-0 flex-1";
+        const badge = document.createElement("span");
+        badge.className = "w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center shrink-0";
+        badge.style.background = badgeBg;
+        badge.style.color = badgeFg;
+        badge.textContent = ch;
+
+        const lbl = document.createElement("span");
+        lbl.className = "font-medium leading-snug";
+        lbl.style.fontSize = O_SIZES[state.fontIdx];
+        lbl.textContent = text;
+        left.append(badge, lbl);
+        btn.appendChild(left);
+
+        if (mark) {
+          const st = document.createElement("span");
+          st.className = "text-xs font-bold shrink-0";
+          st.textContent = mark;
+          btn.appendChild(st);
+        }
+
+        btn.addEventListener("click", () => {
+          state.answers[state.idx] = ch;
+          if (isPractice) state.noteOpen = true;
+          render();
+        });
+        optBox.appendChild(btn);
+      });
+
+      // Explanation panel
+      const showExplain = isPractice && state.noteOpen;
+      $("explainPanel").classList.toggle("hidden", !showExplain);
+      if (showExplain) {
+        $("explainHeading").textContent = state.lang === "hi" ? "विस्तृत व्याख्या" : "Detailed Explanation";
+        $("explainText").textContent = q.Explanation;
+        $("explainText").style.fontSize = E_SIZES[state.fontIdx];
+      }
+
+      // Nav Matrix
+      const grid = $("matrixGrid");
+      grid.innerHTML = "";
+      list.forEach((item, i) => {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.textContent = String(i + 1);
+        cell.className = "h-9 rounded-xl text-xs font-bold border tabular-nums cursor-pointer";
+        const a = state.answers[i];
+        const isFlg = state.flags.has(i);
+
+        let bg = "var(--secondary)", fg = "var(--foreground)", bd = "var(--border)";
+        if (isPractice && a) {
+          if (a === item.Answer) { bg = "var(--success)"; fg = "#fff"; bd = "var(--success)"; }
+          else { bg = "var(--error)"; fg = "#fff"; bd = "var(--error)"; }
+        } else if (!isPractice && a) {
+          bg = "var(--primary)"; fg = "var(--primary-foreground)"; bd = "var(--primary)";
+        } else if (isFlg) {
+          bg = "color-mix(in srgb, var(--warning) 20%, transparent)";
+          fg = "var(--warning)";
+          bd = "var(--warning)";
+        }
+        cell.style.background = bg;
+        cell.style.color = fg;
+        cell.style.borderColor = bd;
+        if (i === state.idx) {
+          cell.style.outline = "2px solid var(--primary)";
+          cell.style.outlineOffset = "2px";
+        }
+        cell.addEventListener("click", () => {
+          state.idx = i;
+          state.noteOpen = isPractice && Boolean(state.answers[i]);
+          render();
+        });
+        grid.appendChild(cell);
+      });
+
+      $("prevBtn").disabled = state.idx === 0;
+      $("nextBtn").textContent = state.idx === total - 1
+        ? (state.lang === "hi" ? "सबमिट ✓" : "Submit ✓")
+        : (state.lang === "hi" ? "अगला →" : "Next →");
+    }
+
+    function openSubmitModal() {
+      const total = getList().length;
+      const done = Object.keys(state.answers).length;
+      $("sumDone").textContent = String(done);
+      $("sumLeft").textContent = String(total - done);
+      $("sumFlag").textContent = String(state.flags.size);
+      $("submitModal").classList.remove("hidden");
+    }
+
+    // Events
+    $("modePractice").addEventListener("click", () => {
+      state.mode = "practice";
+      state.noteOpen = Boolean(state.answers[state.idx]);
+      render();
+    });
+    $("modeExam").addEventListener("click", () => {
+      state.mode = "exam";
+      state.noteOpen = false;
+      render();
+    });
+    $("langEn").addEventListener("click", () => { state.lang = "en"; render(); });
+    $("langHi").addEventListener("click", () => { state.lang = "hi"; render(); });
+    $("fontDec").addEventListener("click", () => { state.fontIdx = Math.max(0, state.fontIdx - 1); render(); });
+    $("fontInc").addEventListener("click", () => { state.fontIdx = Math.min(4, state.fontIdx + 1); render(); });
+    $("flagBtn").addEventListener("click", () => {
+      if (state.flags.has(state.idx)) state.flags.delete(state.idx);
+      else state.flags.add(state.idx);
+      render();
+    });
+    $("matrixToggleBtn").addEventListener("click", () => $("matrixDrawer").classList.toggle("hidden"));
+    $("matrixSubmitBtn").addEventListener("click", openSubmitModal);
+    $("noteBtn").addEventListener("click", () => { state.noteOpen = !state.noteOpen; render(); });
+    $("closeNoteBtn").addEventListener("click", () => { state.noteOpen = false; render(); });
+    $("clearBtn").addEventListener("click", () => { delete state.answers[state.idx]; render(); });
+    $("prevBtn").addEventListener("click", () => {
+      if (state.idx > 0) {
+        state.idx -= 1;
+        state.noteOpen = state.mode === "practice" && Boolean(state.answers[state.idx]);
+        render();
+      }
+    });
+    $("nextBtn").addEventListener("click", () => {
+      if (state.idx < getList().length - 1) {
+        state.idx += 1;
+        state.noteOpen = state.mode === "practice" && Boolean(state.answers[state.idx]);
+        render();
+      } else {
+        openSubmitModal();
+      }
+    });
+    $("cancelSubmitBtn").addEventListener("click", () => $("submitModal").classList.add("hidden"));
+    $("confirmSubmitBtn").addEventListener("click", () => {
+      $("submitModal").classList.add("hidden");
+      toast("Opens Screen 5: Results & Review");
+    });
+    $("backBtn").addEventListener("click", () => toast("Returns to Screen 3: Chapters"));
+    $("frameToggle").addEventListener("click", () => {
+      state.mobileFrame = !state.mobileFrame;
+      $("appFrame").style.maxWidth = state.mobileFrame ? "390px" : "100%";
+      $("frameToggle").textContent = state.mobileFrame ? "Mobile Width (390px)" : "Full Width";
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      const map = { a: "A", b: "B", c: "C", d: "D", e: "E", "1": "A", "2": "B", "3": "C", "4": "D", "5": "E" };
+      if (k in map && getOption(getList()[state.idx], map[k])) {
+        if (state.mode === "practice" && state.answers[state.idx]) return;
+        state.answers[state.idx] = map[k];
+        if (state.mode === "practice") state.noteOpen = true;
+        render();
+      } else if (e.key === "ArrowRight") $("nextBtn").click();
+      else if (e.key === "ArrowLeft" && state.idx > 0) $("prevBtn").click();
+    });
+
+    render();
+  </script>
+</body>
+</html>
