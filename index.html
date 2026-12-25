@@ -1,0 +1,70 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Parikshawala</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--fg:#1e1b4b;--line:#dcdcea;--pri:#4338ca;--ok:#c9f0d3;--no:#fbd0d0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#111120;--card:#1c1c30;--fg:#eeeefc;--line:#34344f;--pri:#6d63f0;--ok:#174a2a;--no:#5c2226;color-scheme:dark}}
+body{font-family:sans-serif;margin:0 auto;max-width:600px;padding:14px;background:var(--bg);color:var(--fg)}
+button,.btn{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-decoration:none;display:inline-block}
+.w{display:block;width:100%;box-sizing:border-box;text-align:left;margin:8px 0}
+.on{border:2px solid var(--pri)}.ok{background:var(--ok)}.no{background:var(--no)}.pri{background:var(--pri);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:10px 0}
+.t{white-space:pre-line;line-height:1.5}small{opacity:.7}
+</style></head><body><div id="app">Loading questions…</div><script>
+const app=document.getElementById('app');let all=[],skipped=0,sets=[],tick;
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function csv(s){const rows=[];let r=[],v='',q=false;s=s.replace(/^\uFEFF/,'').replace(/\r/g,'');
+for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c=='"'){if(s[i+1]=='"'){v+='"';i++}else q=false}else v+=c}
+else if(c=='"'&&!v)q=true;else if(c==','){r.push(v);v=''}else if(c=='\n'){r.push(v);rows.push(r);r=[];v=''}else v+=c}
+if(v||r.length){r.push(v);rows.push(r)}return rows}
+function load(text){const [head,...rows]=csv(text);const h=head.map(x=>x.trim().toLowerCase());
+rows.forEach(r=>{const f=n=>{const v=(r[h.indexOf(n)]??'').trim();return /^#(VALUE!|N\/A|REF!|NAME\?|DIV\/0!|NUM!|NULL!)$/.test(v)?'':v};
+const o=[...'abcde'].map(x=>f('option'+x));let a=f('answer').toUpperCase().replace(/[().\s]/g,'').replace(/^OPTION/,'');
+a='12345'.includes(a)&&a?a-1:'ABCDE'.indexOf(a);
+if(!r.join('').trim())return;if(!f('question')||a<0||!o[a]){skipped++;return}
+all.push({q:f('question'),o,a,e:f('explanation'),x:f('exam'),s:f('subject')||'General',c:f('chapter')||'Questions'})});
+const g={};all.forEach(q=>(g[q.s+'\u0001'+q.c]??=[]).push(q));
+for(const k in g){const [s,c]=k.split('\u0001'),l=g[k],n=Math.ceil(l.length/50);
+for(let i=0;i<n;i++)sets.push({s,name:n>1?c+' · Set '+(i+1):c,l:l.slice(i*50,i*50+50)})}}
+function on(sel,fn){app.querySelectorAll(sel).forEach((e,i)=>e.onclick=()=>fn(i,e))}
+const go=h=>{if(location.hash==h)route();else location.hash=h};
+function start(name,l,exam){put('cur',{name,l,exam,i:0,ans:{},sec:0,done:false});go('#quiz')}
+function home(){const c=get('cur'),h=get('hist',[]),b=get('marks',[]);let last='';
+app.innerHTML=`<h2>Parikshawala</h2><small>${all.length} questions${skipped?` · ${skipped} rows skipped (check question and answer)`:''}</small>
+${c&&!c.done?`<button class="w pri" id="res">Resume: ${esc(c.name)}</button>`:''}
+<div class="row"><label><input type="checkbox" id="ex" ${get('exam')?'checked':''}> Exam mode</label><button id="bm">★ Bookmarks (${b.length})</button></div>
+${sets.map(s=>`${s.s!=last?`<h3>${esc(last=s.s)}</h3>`:''}<button class="w set">${esc(s.name)} <small>(${s.l.length})</small></button>`).join('')}
+${h.length?'<h3>Recent results</h3>'+h.map(r=>`<p>${esc(r.name)} <small>${r.score}/${r.n} · ${esc(r.date)}</small></p>`).join(''):''}
+<p><a class="btn" href="/__update">↻ Check for update</a></p>`;
+app.querySelector('#ex').onchange=e=>put('exam',e.target.checked);
+on('#res',()=>go('#quiz'));on('#bm',()=>b.length&&start('Bookmarks',b.slice(0,50),get('exam',false)));
+on('.set',i=>start(sets[i].name,sets[i].l,get('exam',false)))}
+function quiz(){const c=get('cur');if(!c||c.done)return go(c?'#result':'');
+const q=c.l[c.i],p=c.ans[c.i],show=!c.exam&&p!=null,marks=get('marks',[]),m=marks.findIndex(x=>x.q==q.q);
+app.innerHTML=`<div class="row"><a class="btn" href="#">← Home</a><b id="time"></b><button id="star">${m<0?'☆':'★'}</button></div>
+<small>${esc(c.name)} · ${c.exam?'Exam':'Practice'} · Q ${c.i+1}/${c.l.length}${q.x?' · '+esc(q.x):''}</small><p class="t">${esc(q.q)}</p>
+${q.o.map((t,k)=>t?`<button class="w opt t ${show?(k==q.a?'ok':k==p?'no':''):k===p?'on':''}" data-k="${k}">${'ABCDE'[k]}. ${esc(t)}</button>`:'').join('')}
+${show&&q.e?`<p class="t">${esc(q.e)}</p>`:''}
+<div class="row"><button id="prev">← Prev</button><button id="sub">Submit</button><button id="next">Next →</button></div>`;
+const save=()=>{put('cur',c);quiz()};
+const time=()=>{const e=app.querySelector('#time');if(e)e.textContent=Math.floor(c.sec/60)+':'+String(c.sec%60).padStart(2,'0')};
+clearInterval(tick);time();tick=setInterval(()=>{if(document.hidden)return;c.sec++;put('cur',c);time()},1000);
+on('.opt',(i,e)=>{if(show)return;c.ans[c.i]=+e.dataset.k;save()});
+on('#prev',()=>{if(c.i){c.i--;save()}});on('#next',()=>{if(c.i<c.l.length-1){c.i++;save()}});
+on('#star',()=>{m<0?marks.push(q):marks.splice(m,1);put('marks',marks);quiz()});
+on('#sub',(i,e)=>{const left=c.l.length-Object.keys(c.ans).length;
+if(left&&!e.dataset.sure){e.dataset.sure=1;e.textContent=left+' left. Tap again';return}
+c.done=true;put('cur',c);const score=c.l.filter((x,k)=>c.ans[k]===x.a).length;
+put('hist',[{name:c.name,score,n:c.l.length,date:new Date().toLocaleDateString()},...get('hist',[])].slice(0,10));go('#result')})}
+function result(){const c=get('cur');if(!c||!c.done)return go('');
+const score=c.l.filter((x,k)=>c.ans[k]===x.a).length,done=Object.keys(c.ans).length;
+const wrong=c.l.filter((x,k)=>c.ans[k]!==x.a);
+app.innerHTML=`<a class="btn" href="#">← Home</a><h2>Score: ${score} / ${c.l.length}</h2><p>Wrong ${done-score} · Skipped ${c.l.length-done}</p>
+${wrong.length?'<button class="w pri" id="retry">Retry wrong and skipped</button>':''}
+${c.l.map((q,k)=>`<hr><p class="t">${k+1}. ${esc(q.q)}</p><p class="btn w ${c.ans[k]===q.a?'ok':'no'}">Your answer: ${c.ans[k]==null?'Skipped':esc(q.o[c.ans[k]])}<br>Correct: ${esc(q.o[q.a])}</p><small class="t">${esc(q.e)}</small>`).join('')}`;
+on('#retry',()=>start(c.name,wrong,c.exam))}
+function route(){clearInterval(tick);({'#quiz':()=>quiz(),'#result':result}[location.hash]||home)();scrollTo(0,0)}
+fetch('questions.csv').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{load(t);window.onhashchange=route;
+const q=quiz;quiz=()=>{const y=scrollY;q();scrollTo(0,y)};route()})
+.catch(()=>app.innerHTML='Could not read questions.csv. Upload it next to index.html. <p><a class="btn" href="/__update">↻ Check for update</a></p>');
+</script></body></html>
