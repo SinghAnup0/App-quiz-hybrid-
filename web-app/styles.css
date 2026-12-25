@@ -532,6 +532,35 @@ h1, h2, h3, p { margin: 0; }
   color: var(--fg);
 }
 
+.q-sub-hi {
+  display: block;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  font-size: calc(14px * var(--font-scale));
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.opt-sub-hi {
+  display: block;
+  margin-top: 3px;
+  font-size: calc(12.5px * var(--font-scale));
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.exp-sub-hi {
+  display: block;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  font-size: calc(12px * var(--font-scale));
+  line-height: 1.55;
+  color: var(--muted);
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;

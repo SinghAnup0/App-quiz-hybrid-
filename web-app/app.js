@@ -68,9 +68,10 @@
       homeSearch: "",
       homeFilter: "all",
       homeLayout: "grid",
-      sources: [{ id: "vercel_api", name: "Parikshawala Live API", type: "api", url: (CFG.dataApi && CFG.dataApi.baseUrl) || "https://git-hub-public-mc-qwithsecure.vercel.app/api/get-data", hasKey: false, lang: "both", role: "primary", enabled: true, status: "synced", lastSync: "Live", itemsLabel: "EN + HI" }],
+      sources: [],
       questions: [],
       importedCount: 0,
+      latestManifest: null,
       bookmarks: [],
       bmSubject: "All",
       bmSearch: "",
@@ -113,10 +114,15 @@
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
       const base = defaultState();
-      return Object.assign(base, parsed, {
+      const merged = Object.assign(base, parsed, {
         user: Object.assign(base.user, parsed.user || {}),
         battle: Object.assign(base.battle, parsed.battle || {})
       });
+      // Opt-in API only: drop legacy auto-injected vercel_api source if user didn't explicitly save it
+      if (Array.isArray(merged.sources)) {
+        merged.sources = merged.sources.filter((s) => !(s && s.id === "vercel_api" && !s.userConfigured));
+      }
+      return merged;
     } catch (_) {
       return defaultState();
     }
@@ -207,24 +213,179 @@
     if (S.screen === "home" && isSessionValid()) loadCurrentHomeView(false);
   }
 
-  function qView(q) {
-    const langObj = q[S.lang] || q.en || q.hi;
-    const rawOpts = langObj.o || {};
+  function getActiveApiSource() {
+    return (S.sources || []).find((s) => s && s.enabled && s.type === "api" && /^https?:\/\//i.test(String(s.url || "").trim())) || null;
+  }
+
+  function syncApiConfig() {
+    if (!API) return "";
+    const active = getActiveApiSource();
+    const url = active ? String(active.url).trim() : "";
+    return API.setBaseUrl(url);
+  }
+
+  function isNewerVersion(remote, local) {
+    const a = String(remote || "0.0.0").replace(/^v/i, "").split(".").map((x) => parseInt(x, 10) || 0);
+    const b = String(local || "0.0.0").replace(/^v/i, "").split(".").map((x) => parseInt(x, 10) || 0);
+    const len = Math.max(a.length, b.length);
+    for (let i = 0; i < len; i++) {
+      const av = a[i] || 0;
+      const bv = b[i] || 0;
+      if (av !== bv) return av > bv;
+    }
+    return false;
+  }
+
+  async function syncLatestUiAndData(opts) {
+    const o = opts || {};
+    toast(S.lang === "hi" ? "नवीनतम UI और डेटा सिंक हो रहा है..." : "Syncing latest UI & data...");
+
+    // 1) Inside Android APK shell: trigger native atomic ui.zip update + WebView reload
+    if (FB && typeof FB.checkAppUpdate === "function") {
+      const nativeRes = FB.checkAppUpdate();
+      if (nativeRes && nativeRes.native) {
+        if (o.refreshData && API && API.isConfigured()) {
+          try { await loadCurrentHomeView(true); } catch (_) {}
+        }
+        return { native: true };
+      }
+    }
+
+    // 2) Web browser: check latest manifest.json (cache-busted) and clear Cache Storage if newer / requested
+    const manifestCandidates = [];
+    if (CFG.updater && CFG.updater.githubManifestUrl) manifestCandidates.push(CFG.updater.githubManifestUrl);
+    if (location.protocol === "http:" || location.protocol === "https:") manifestCandidates.push("manifest.json");
+
+    let fetchedManifest = null;
+    for (const url of manifestCandidates) {
+      try {
+        const sep = url.includes("?") ? "&" : "?";
+        const r = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
+        if (!r.ok) continue;
+        const m = await r.json();
+        if (m && m.version) { fetchedManifest = m; break; }
+      } catch (_) {}
+    }
+
+    let uiUpdated = false;
+    if (fetchedManifest && fetchedManifest.version) {
+      const remoteVer = String(fetchedManifest.version);
+      S.latestManifest = fetchedManifest;
+      if (isNewerVersion(remoteVer, S.packVersion)) {
+        S.updateAvailable = true;
+        uiUpdated = true;
+      } else {
+        S.updateAvailable = false;
+        S.packVersion = remoteVer;
+      }
+      save();
+    }
+
+    // Clear any browser CacheStorage entries and reload if a newer UI exists (or forceReloadUi=true)
+    if (uiUpdated || o.forceReloadUi) {
+      try {
+        if ("caches" in window && typeof caches.keys === "function") {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+      } catch (_) {}
+      try {
+        if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === "function") {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((reg) => reg.update().catch(() => {})));
+        }
+      } catch (_) {}
+      if (fetchedManifest && fetchedManifest.version) {
+        S.packVersion = String(fetchedManifest.version);
+        S.updateAvailable = false;
+        save();
+      }
+      toast(`Updating UI to v${S.packVersion}...`);
+      setTimeout(() => {
+        try {
+          const u = new URL(location.href);
+          u.searchParams.set("v", S.packVersion);
+          u.searchParams.set("sync", String(Date.now()));
+          location.replace(u.toString());
+        } catch (_) {
+          location.reload();
+        }
+      }, 350);
+      return { updated: true, version: S.packVersion };
+    }
+
+    // 3) Refresh API data if an API URL is explicitly configured
+    syncApiConfig();
+    if (o.refreshData && API && API.isConfigured()) {
+      S.sources.forEach((s) => { if (s.enabled) { s.status = "synced"; s.lastSync = "Synced just now"; } });
+      save();
+      if (S.screen === "home") await loadCurrentHomeView(true);
+    }
+
+    renderChrome();
+    if (S.screen !== "home") render();
+    toast(fetchedManifest ? `Up to date (v${fetchedManifest.version})${API && API.isConfigured() ? " • Data synced" : ""}` : "Synced local data offline");
+    return { updated: false, version: S.packVersion };
+  }
+
+  function buildOptsList(langObj) {
+    const rawOpts = (langObj && langObj.o) || {};
     const options = [];
     ["A", "B", "C", "D", "E"].forEach((k) => {
       const v = D.cleanCell(rawOpts[k]);
       if (v) options.push({ key: k, text: v });
     });
+    return options;
+  }
+
+  function qView(q) {
+    const enObj = q.en || q.hi || { q: "", o: {}, e: "" };
+    const hiObj = q.hi || q.en || { q: "", o: {}, e: "" };
+    const enQ = D.cleanCell(enObj.q);
+    const hiQ = D.cleanCell(hiObj.q);
+    const hasBothLangs = !!(enQ && hiQ && enQ.trim() !== hiQ.trim());
+    const primaryObj = hasBothLangs ? (S.lang === "hi" ? hiObj : enObj) : (q[S.lang] || enObj);
+    const enE = D.cleanCell(enObj.e);
+    const hiE = D.cleanCell(hiObj.e);
     return {
       id: q.id,
       subject: q.subject,
       chapter: q.chapter,
       exam: q.exam,
-      q: langObj.q,
-      options,
+      q: D.cleanCell(primaryObj.q),
+      options: buildOptsList(primaryObj),
       ans: q.ans,
-      e: D.cleanCell(langObj.e)
+      e: D.cleanCell(primaryObj.e),
+      hasBothLangs,
+      en: { q: enQ, o: enObj.o || {}, e: enE, options: buildOptsList(enObj) },
+      hi: { q: hiQ, o: hiObj.o || {}, e: hiE, options: buildOptsList(hiObj) }
     };
+  }
+
+  function fmtBilingualQ(q) {
+    if (q.hasBothLangs) {
+      return `${esc(q.en.q)}<span class="q-sub-hi">${esc(q.hi.q)}</span>`;
+    }
+    return esc(q.q);
+  }
+
+  function fmtBilingualOpt(q, opt) {
+    if (q.hasBothLangs) {
+      const enText = D.cleanCell(q.en.o && q.en.o[opt.key]);
+      const hiText = D.cleanCell(q.hi.o && q.hi.o[opt.key]);
+      if (enText && hiText && enText !== hiText) {
+        return `${esc(enText)}<span class="opt-sub-hi">${esc(hiText)}</span>`;
+      }
+      return esc(enText || hiText || opt.text);
+    }
+    return esc(opt.text);
+  }
+
+  function fmtBilingualExp(q) {
+    if (q.hasBothLangs && q.en.e && q.hi.e && q.en.e !== q.hi.e) {
+      return `${esc(q.en.e)}<span class="exp-sub-hi">${esc(q.hi.e)}</span>`;
+    }
+    return esc(q.e || (q.en && q.en.e) || (q.hi && q.hi.e) || "");
   }
 
   function toast(msg) {
@@ -832,8 +993,26 @@
   /* ===================== SCREEN 2: SETTINGS & SOURCES ===================== */
   function renderSettings(el) {
     const activeCount = S.sources.filter((x) => x.enabled).length;
+    const activeApiUrl = getActiveApiSource() ? getActiveApiSource().url : "";
+
     el.innerHTML = `
       <div class="screen">
+        <!-- Opt-in Question API URL -->
+        <div class="card col">
+          <div class="row-between">
+            <h2 class="t-h2">API URL (Optional)</h2>
+            <span class="badge ${activeApiUrl ? "badge-ok" : ""}">${activeApiUrl ? "Active" : "Not Set"}</span>
+          </div>
+          <p class="t-xs">Remote MCQ API stays <strong>off by default</strong>. Only paste and save a URL below if you want to load questions from an API.</p>
+          <div class="field">
+            <input id="quickApiUrlInp" class="input mono" value="${esc(activeApiUrl)}" placeholder="https://your-api.example.com/api/get-data" />
+          </div>
+          <div class="row gap-2">
+            <button type="button" class="btn btn-primary btn-sm flex-1" id="saveQuickApiBtn">Save API URL</button>
+            ${activeApiUrl ? `<button type="button" class="btn btn-danger btn-sm" id="clearQuickApiBtn">Remove</button>` : ""}
+          </div>
+        </div>
+
         <div class="card row-between">
           <div class="col-sm">
             <h2 class="t-h2">Question Sources</h2>
@@ -866,7 +1045,7 @@
                 <button type="button" class="btn btn-sm btn-danger" data-del-src="${esc(src.id)}">Delete</button>
               </div>
             </div>
-          `).join("")}
+          `).join("") || `<div class="card t-center t-xs">No sources added yet. Import an Excel/CSV file below or add an API URL above.</div>`}
         </div>
 
         <!-- Real Local Excel & CSV Import -->
@@ -887,13 +1066,13 @@
             ${S.questions.some((q) => q.folderId === "imported") ? `<button type="button" class="btn btn-danger btn-sm" id="clearImportedBtn">Clear Imported</button>` : ""}
           </div>
           <div class="card-muted t-xs">
-            <strong>Columns:</strong> <span class="mono">Subject, Chapter, Question, OptionA–E, Answer, Explanation, Exam</span><br />
-            <span>Optional Hindi columns: <span class="mono">Question_HI, OptionA_HI–E_HI, Explanation_HI</span>. If Subject/Chapter are omitted, sheet names are used.</span>
+            <strong>Multi-subject Excel:</strong> Each sheet (e.g. <em>Physics, Chemistry, Biology, Environment</em>) appears directly on Home, with <span class="mono">topic</span> as chapters.<br />
+            <span><strong>Bilingual sheets:</strong> Supports both side-by-side <span class="mono">Question … Question</span> (EN + HI) and <span class="mono">Question_HI, OptionA_HI–E_HI, Explanation_HI</span>. Displays English with Hindi right below.</span>
           </div>
         </div>
 
         <div class="card col">
-          <h2 class="t-h2">Sync & Offline Storage</h2>
+          <h2 class="t-h2">Sync &amp; Offline Storage</h2>
           <div class="grid-3">
             <div class="stat-box">
               <div class="stat-val t-pri">${_homeCache.cachedSet ? _homeCache.cachedSet.size : 0}</div>
@@ -904,34 +1083,98 @@
               <div class="stat-label">Loaded MCQs</div>
             </div>
             <div class="stat-box">
-              <div class="stat-val t-ok">v${esc(_homeCache.apiVersion || S.packVersion)}</div>
-              <div class="stat-label">API Version</div>
+              <div class="stat-val t-ok">v${esc(S.packVersion)}</div>
+              <div class="stat-label">UI Version</div>
             </div>
           </div>
           <div class="grid-2">
-            <button type="button" class="btn btn-primary" id="syncAllBtn">↻ Sync All</button>
-            <button type="button" class="btn" id="testAllBtn">Test All Links</button>
+            <button type="button" class="btn btn-primary" id="syncAllBtn">↻ Sync UI &amp; Data</button>
+            <button type="button" class="btn" id="testAllBtn">Force Refresh UI</button>
           </div>
           <button type="button" class="btn btn-danger btn-sm" id="clearCacheBtn">Clear Offline Cache</button>
         </div>
       </div>
     `;
 
+    el.querySelector("#saveQuickApiBtn").onclick = () => {
+      const url = el.querySelector("#quickApiUrlInp").value.trim();
+      if (!url) {
+        S.sources = S.sources.filter((s) => !(s.type === "api" && s.role === "primary"));
+        syncApiConfig();
+        _homeCache.key = "";
+        _homeNav = [];
+        save(); render(); toast("API URL cleared — only local/imported subjects will show.");
+        return;
+      }
+      if (!/^https?:\/\//i.test(url)) {
+        toast("Please enter a valid http(s):// API URL.");
+        return;
+      }
+      let apiSrc = S.sources.find((s) => s.type === "api" && s.role === "primary");
+      if (apiSrc) {
+        apiSrc.url = url;
+        apiSrc.enabled = true;
+        apiSrc.userConfigured = true;
+        apiSrc.status = "pending";
+        apiSrc.lastSync = "Updated just now";
+      } else {
+        S.sources.unshift({
+          id: "api_user_" + Date.now(),
+          name: "Custom MCQ API",
+          type: "api",
+          url,
+          hasKey: false,
+          lang: "both",
+          role: "primary",
+          enabled: true,
+          userConfigured: true,
+          status: "pending",
+          lastSync: "Saved just now",
+          itemsLabel: "EN + HI"
+        });
+      }
+      syncApiConfig();
+      _homeCache.key = "";
+      _homeNav = [];
+      save(); render(); toast("API URL saved! Open Home to browse.");
+    };
+    const clearQuickApi = el.querySelector("#clearQuickApiBtn");
+    if (clearQuickApi) clearQuickApi.onclick = () => {
+      S.sources = S.sources.filter((s) => !(s.type === "api" && s.enabled));
+      syncApiConfig();
+      _homeCache = { key: "", loading: false, error: "", folders: [], files: [], chapters: [], cachedSet: _homeCache.cachedSet, fromCache: false, apiVersion: "" };
+      _homeNav = [];
+      save(); render(); toast("API URL removed");
+    };
+
     el.querySelector("#addSourceBtn").onclick = () => openSourceModal(null);
     el.querySelectorAll("[data-toggle-src]").forEach((cb) => {
       cb.onchange = () => {
         const s = S.sources.find((x) => x.id === cb.dataset.toggleSrc);
-        if (s) { s.enabled = cb.checked; save(); renderChrome(); toast(`${s.name}: ${s.enabled ? "Enabled" : "Paused"}`); }
+        if (s) {
+          s.enabled = cb.checked;
+          if (s.type === "api") { syncApiConfig(); _homeCache.key = ""; _homeNav = []; }
+          save(); renderChrome(); toast(`${s.name}: ${s.enabled ? "Enabled" : "Paused"}`);
+        }
       };
     });
     el.querySelectorAll("[data-test-src]").forEach((b) => {
-      b.onclick = () => {
+      b.onclick = async () => {
         const s = S.sources.find((x) => x.id === b.dataset.testSrc);
         if (!s) return;
-        if (s.type === "drive" && s.url.includes("1KeAxFkej1x2BGQL9nyKLN9GFEdMks9V7")) {
-          toast("Folder restricted (login required). Set 'Anyone with link'.");
+        if (s.type === "api" && /^https?:\/\//i.test(s.url)) {
+          try {
+            const sep = s.url.includes("?") ? "&" : "?";
+            const r = await fetch(`${s.url}${sep}action=getversion`, { cache: "no-store" });
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            s.status = "synced"; s.lastSync = "Reachable just now"; save(); render(); toast(`API reachable: ${s.name}`);
+          } catch (err) {
+            toast(`API check failed: ${(err && err.message) || "network error"}`);
+          }
+        } else if (s.type === "drive") {
+          toast("Make sure Drive link is set to 'Anyone with link'.");
         } else {
-          s.status = "synced"; s.lastSync = "Checked just now"; save(); render(); toast(`Link reachable: ${s.name}`);
+          s.status = "synced"; s.lastSync = "Checked just now"; save(); render(); toast(`Ready: ${s.name}`);
         }
       };
     });
@@ -941,18 +1184,15 @@
     el.querySelectorAll("[data-del-src]").forEach((b) => {
       b.onclick = () => {
         S.sources = S.sources.filter((x) => x.id !== b.dataset.delSrc);
+        syncApiConfig(); _homeCache.key = ""; _homeNav = [];
         save(); render(); toast("Source removed");
       };
     });
-    el.querySelector("#syncAllBtn").onclick = () => {
-      S.hasData = true;
-      S.sources.forEach((s) => { if (s.enabled) { s.status = "synced"; s.lastSync = "Synced just now"; } });
-      save(); render(); toast(`Synced ${_qMap.size} MCQs offline!`);
-    };
-    el.querySelector("#testAllBtn").onclick = () => toast("Tested all enabled links!");
+    el.querySelector("#syncAllBtn").onclick = () => syncLatestUiAndData({ refreshData: true, forceReloadUi: false });
+    el.querySelector("#testAllBtn").onclick = () => syncLatestUiAndData({ refreshData: true, forceReloadUi: true });
     el.querySelector("#clearCacheBtn").onclick = async () => {
       if (API) await API.clearCache();
-      _homeCache = { key: "", loading: false, error: "", folders: [], files: [], chapters: [], cachedSet: new Set(), fromCache: false, apiVersion: _homeCache.apiVersion };
+      _homeCache = { key: "", loading: false, error: "", folders: [], files: [], chapters: [], cachedSet: new Set(), fromCache: false, apiVersion: "" };
       _homeNav = [];
       save();
       toast("Offline API cache cleared!");
@@ -976,7 +1216,7 @@
       S.importedCount = 0;
       S.sources = S.sources.filter((s) => s.role !== "imported-file");
       if (STORE) STORE.del("imported:questions");
-      if (_homeNav[0] && _homeNav[0].kind === "imported") _homeNav = [];
+      if (_homeNav[0] && (_homeNav[0].kind === "imported" || _homeNav[0].kind === "imp_sub")) _homeNav = [];
       save(); render(); toast("Imported Excel/CSV questions cleared");
     };
     el.querySelector("#loadRepoCsvBtn").onclick = () => {
@@ -1030,7 +1270,7 @@
                   <input type="checkbox" class="imp-sheet-cb" data-sidx="${i}" ${sh.items.length ? "checked" : "disabled"} />
                   <div class="min-w-0">
                     <p class="t-sm t-bold truncate">${esc(sh.name)}</p>
-                    <p class="t-xs">${sh.items.length} valid MCQs${sh.skipped ? ` • ${sh.skipped} skipped` : ""}</p>
+                    <p class="t-xs">${sh.items.length} valid MCQs${sh.bilingualCount ? ` • ${sh.bilingualCount} EN+HI` : ""}${sh.skipped ? ` • ${sh.skipped} skipped` : ""}</p>
                   </div>
                 </div>
                 <span class="badge ${sh.items.length ? "badge-ok" : ""}">${sh.items.length}</span>
@@ -1039,7 +1279,7 @@
           </div>
 
           <div class="field">
-            <label for="impDefSub">Fallback Subject (if column missing)</label>
+            <label for="impDefSub">Fallback Subject (if no Subject column &amp; single sheet)</label>
             <input id="impDefSub" class="input" value="${esc(defaultSub)}" placeholder="e.g. Polity & GS" />
           </div>
 
@@ -1081,7 +1321,7 @@
         const sh = sheets[Number(cb.dataset.sidx)];
         skipped += sh.skipped;
         sh.items.forEach((it) => {
-          const copy = JSON.parse(JSON.stringify(it));
+          const copy = Object.assign({}, it);
           if (fallbackSub && (copy.subject === "General" || copy.subject === defaultSub || copy.subject === "Imported")) {
             copy.subject = fallbackSub;
           }
@@ -1121,6 +1361,7 @@
           lang: "both",
           role: "imported-file",
           enabled: true,
+          userConfigured: true,
           status: "synced",
           lastSync: "Imported just now",
           itemsLabel: `${added} MCQs`
@@ -1133,7 +1374,8 @@
       persistImportedQuestions();
       save();
       close();
-      _homeNav = [{ kind: "imported", id: "imported", name: "Imported Excel / CSV" }];
+      // Land on main Home screen where every imported subject card appears directly
+      _homeNav = [];
       go("home");
       toast(`Imported ${added} new MCQs${skipped ? ` (${skipped} skipped)` : ""}${added === 0 && chosen.length ? " — duplicates skipped" : ""}`);
     };
@@ -1217,6 +1459,7 @@
         existing.type = root.querySelector("#srcType").value;
         existing.lang = root.querySelector("#srcLang").value;
         existing.url = url;
+        existing.userConfigured = true;
         existing.hasKey = !!root.querySelector("#srcKey").value || existing.hasKey;
       } else {
         S.sources.push({
@@ -1228,11 +1471,15 @@
           lang: root.querySelector("#srcLang").value,
           role: "merge",
           enabled: true,
+          userConfigured: true,
           status: "pending",
           lastSync: "Not synced yet",
           itemsLabel: "Ready"
         });
       }
+      syncApiConfig();
+      _homeCache.key = "";
+      _homeNav = [];
       save(); close(); render(); toast(isEdit ? "Source updated" : "Source added");
     };
   }
@@ -1248,9 +1495,21 @@
 
   async function loadCurrentHomeView(forceRefresh) {
     if (!API) return;
+    syncApiConfig();
     const top = _homeNav[_homeNav.length - 1];
     if (top && (top.kind === "imported" || top.kind === "imp_sub")) {
       render();
+      return;
+    }
+    if (!API.isConfigured()) {
+      _homeCache.key = "local-only";
+      _homeCache.loading = false;
+      _homeCache.error = "";
+      _homeCache.folders = [];
+      _homeCache.files = [];
+      _homeCache.chapters = [];
+      _homeCache.cachedSet = await API.getCachedChapterKeys().catch(() => new Set());
+      if (S.screen === "home") render();
       return;
     }
     const key = currentHomeKey();
@@ -1374,13 +1633,14 @@
   }
 
   function renderHome(el) {
+    syncApiConfig();
+    const apiReady = !!(API && API.isConfigured());
     const top = _homeNav[_homeNav.length - 1] || null;
     const isRoot = !top;
     const key = currentHomeKey();
     const isImportedView = top && (top.kind === "imported" || top.kind === "imp_sub");
 
-    if (!isImportedView && _homeCache.key !== key && !_homeCache.loading) {
-      // Trigger async load from Vercel API / IndexedDB cache
+    if (apiReady && !isImportedView && _homeCache.key !== key && !_homeCache.loading) {
       setTimeout(() => loadCurrentHomeView(false), 0);
     }
 
@@ -1388,15 +1648,25 @@
     const q = S.homeSearch.trim().toLowerCase();
     const cachedCount = _homeCache.cachedSet ? _homeCache.cachedSet.size : 0;
 
+    // Group imported Excel/CSV questions directly by subject for top-level Home display
+    const impBySub = {};
+    imported.forEach((it) => {
+      const subName = it.subject || "General";
+      if (!impBySub[subName]) impBySub[subName] = { items: [], chapters: new Set() };
+      impBySub[subName].items.push(it);
+      impBySub[subName].chapters.add(it.chapter || "General");
+    });
+    const impSubjects = Object.keys(impBySub).filter((name) => !q || name.toLowerCase().includes(q));
+
     let listHtml = "";
-    if (!isImportedView && _homeCache.loading) {
+    if (apiReady && !isImportedView && _homeCache.loading) {
       listHtml = `
         <div class="card t-center col gap-2" style="padding:28px 16px">
           <div class="spinner"></div>
           <p class="t-xs">${S.lang === "hi" ? "लोड हो रहा है..." : "Loading from API / offline cache..."}</p>
         </div>
       `;
-    } else if (!isImportedView && _homeCache.error) {
+    } else if (apiReady && !isImportedView && _homeCache.error) {
       listHtml = `
         <div class="card t-center col gap-2" style="padding:24px 16px">
           <p class="t-h3 t-err">Could not load folder</p>
@@ -1406,34 +1676,32 @@
       `;
     } else if (isImportedView) {
       if (top.kind === "imported") {
-        const bySub = {};
-        imported.forEach((it) => { (bySub[it.subject] = bySub[it.subject] || []).push(it); });
-        const subs = Object.keys(bySub).filter((name) => !q || name.toLowerCase().includes(q));
         listHtml = `
-          <div class="col folder-list">
-            ${subs.map((sub) => `
+          <div class="${S.homeLayout === "grid" ? "grid-2 folder-grid" : "col folder-list"}">
+            ${impSubjects.map((sub) => `
               <button type="button" class="folder-card" data-open-imp-sub="${esc(sub)}">
-                <div class="icon-box">${SVG.file}</div>
+                <div class="row-between" style="width:100%">
+                  <div class="icon-box">${SVG.book}</div>
+                  <span class="badge badge-ok">Offline</span>
+                </div>
                 <div class="min-w-0 flex-1">
-                  <div class="row-between">
-                    <p class="t-h3 truncate">${esc(sub)}</p>
-                    <span class="badge badge-ok">Offline</span>
-                  </div>
-                  <p class="t-xs mt-1">${bySub[sub].length} MCQs</p>
+                  <p class="t-h3 truncate">${esc(sub)}</p>
+                  <p class="t-xs mt-1">${impBySub[sub].items.length} MCQs • ${impBySub[sub].chapters.size} ch</p>
                 </div>
               </button>
             `).join("") || `<div class="card t-center t-xs">No imported subjects yet.</div>`}
           </div>
         `;
       } else {
-        const items = imported.filter((it) => it.subject === top.id);
+        const items = imported.filter((it) => (it.subject || "General") === top.id);
         const byCh = {};
-        items.forEach((it) => { (byCh[it.chapter] = byCh[it.chapter] || []).push(it); });
+        items.forEach((it) => { (byCh[it.chapter || "General"] = byCh[it.chapter || "General"] || []).push(it); });
         const chs = Object.keys(byCh).filter((name) => !q || name.toLowerCase().includes(q));
         listHtml = `
           <div class="col">
             ${chs.map((chName) => {
               const chItems = byCh[chName];
+              const chHi = chItems[0] && chItems[0].chapterHi ? chItems[0].chapterHi : "";
               return `
                 <div class="card col">
                   <div class="row-start">
@@ -1443,6 +1711,7 @@
                         <p class="t-h3 truncate">${esc(chName)}</p>
                         <span class="badge badge-ok">Offline</span>
                       </div>
+                      ${chHi ? `<p class="t-xs truncate">${esc(chHi)}</p>` : ""}
                       <p class="t-xs mt-1">${chItems.length} MCQs</p>
                     </div>
                   </div>
@@ -1452,7 +1721,7 @@
                   </div>
                 </div>
               `;
-            }).join("")}
+            }).join("") || `<div class="card t-center t-xs">No chapters match your search.</div>`}
           </div>
         `;
       }
@@ -1485,24 +1754,26 @@
         </div>
       `;
     } else {
-      const fList = _homeCache.folders.filter((f) => !q || f.name.toLowerCase().includes(q));
-      const flList = _homeCache.files.filter((fl) => !q || fl.name.toLowerCase().includes(q));
-      const showImportedCard = isRoot && imported.length > 0 && (!q || "imported excel csv".includes(q));
+      const fList = apiReady ? _homeCache.folders.filter((f) => !q || f.name.toLowerCase().includes(q)) : [];
+      const flList = apiReady ? _homeCache.files.filter((fl) => !q || fl.name.toLowerCase().includes(q)) : [];
+      const showImpSubs = isRoot && impSubjects.length > 0;
+      const showEmpty = isRoot && !impSubjects.length && !fList.length && !flList.length && !q;
+
       listHtml = `
-        ${fList.length || showImportedCard ? `
+        ${showImpSubs || fList.length ? `
           <div class="${S.homeLayout === "grid" ? "grid-2 folder-grid" : "col folder-list"}">
-            ${showImportedCard ? `
-              <button type="button" class="folder-card" id="openImportedRootBtn">
+            ${showImpSubs ? impSubjects.map((sub) => `
+              <button type="button" class="folder-card" data-open-imp-sub="${esc(sub)}">
                 <div class="row-between" style="width:100%">
-                  <div class="icon-box">${SVG.folder}</div>
-                  <span class="badge badge-ok">Local</span>
+                  <div class="icon-box">${SVG.book}</div>
+                  <span class="badge badge-ok">Offline</span>
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="t-h3 truncate">Imported Excel / CSV</p>
-                  <p class="t-xs mt-1">${imported.length} MCQs • Offline</p>
+                  <p class="t-h3 truncate">${esc(sub)}</p>
+                  <p class="t-xs mt-1">${impBySub[sub].items.length} MCQs • ${impBySub[sub].chapters.size} ch</p>
                 </div>
               </button>
-            ` : ""}
+            `).join("") : ""}
             ${fList.map((f) => `
               <button type="button" class="folder-card" data-open-api-dir="${esc(f.id)}" data-dir-name="${esc(f.name)}">
                 <div class="row-between" style="width:100%">
@@ -1533,13 +1804,30 @@
             `).join("")}
           </div>
         ` : ""}
-        ${!fList.length && !flList.length && !showImportedCard ? `<div class="card t-center t-xs">No items found in this folder.</div>` : ""}
+        ${showEmpty ? `
+          <div class="card-lg t-center col gap-2" style="padding:28px 18px">
+            <div class="icon-box" style="margin:0 auto">${SVG.cloudOff}</div>
+            <h2 class="t-h2">No subjects loaded yet</h2>
+            <p class="t-xs">Import a multi-subject Excel / CSV file (English + Hindi supported) or add your own API URL in Settings.</p>
+            <div class="row gap-2 mt-1" style="justify-content:center;flex-wrap:wrap">
+              <button type="button" class="btn btn-primary btn-sm" id="emptyImportBtn">Import Excel / CSV</button>
+              <button type="button" class="btn btn-sm" id="emptyApiBtn">Add API URL</button>
+            </div>
+          </div>
+        ` : (!showImpSubs && !fList.length && !flList.length ? `<div class="card t-center t-xs">No items found.</div>` : "")}
       `;
     }
 
     const qz = S.activeQuiz;
+    const totalLocalSub = Object.keys(impBySub).length;
     const contTitle = qz ? qz.title : (S.lang === "hi" ? "परीक्षा की तैयारी शुरू करें" : "Start Practicing");
-    const contSub = qz ? `${qz.subject} • ${Object.keys(qz.answers).length}/${qz.qIds.length} answered` : `${cachedCount} chapters cached offline • ${S.lang === "hi" ? "हिंदी स्रोत" : "English source"}`;
+    const contSub = qz
+      ? `${qz.subject} • ${Object.keys(qz.answers).length}/${qz.qIds.length} answered`
+      : totalLocalSub
+        ? `${totalLocalSub} Excel subject${totalLocalSub > 1 ? "s" : ""} • ${imported.length} MCQs offline`
+        : apiReady
+          ? `${cachedCount} chapters cached offline • ${S.lang === "hi" ? "हिंदी स्रोत" : "English source"}`
+          : "Import Excel/CSV or set API URL in Settings";
     const contPct = qz ? Math.round((Object.keys(qz.answers).length / Math.max(1, qz.qIds.length)) * 100) : 0;
 
     el.innerHTML = `
@@ -1557,7 +1845,7 @@
             ${qz ? `<div class="hero-bar"><div style="width:${contPct}%"></div></div>` : ""}
             <div class="row-between">
               <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.28);color:#fff" id="homeFriendsBtn">Friendly Quiz</button>
-              ${qz ? `<button type="button" class="hero-btn" id="homeResumeBtn">${esc(t("resumeBtn"))}</button>` : `<button type="button" class="hero-btn" id="homeRefreshAllBtn">↻ Sync Library</button>`}
+              ${qz ? `<button type="button" class="hero-btn" id="homeResumeBtn">${esc(t("resumeBtn"))}</button>` : `<button type="button" class="hero-btn" id="homeRefreshAllBtn">↻ Sync</button>`}
             </div>
           </div>
         ` : ""}
@@ -1580,7 +1868,7 @@
             ${SVG.search}
             <input type="search" class="input" id="homeSearchInput" value="${esc(S.homeSearch)}" placeholder="${esc(t("searchPh"))}" />
           </div>
-          ${!isImportedView && (!top || top.kind === "dir") ? `<button type="button" class="icon-btn" id="layoutBtn" title="Switch grid/list">${S.homeLayout === "grid" ? "☰" : "⊞"}</button>` : ""}
+          ${(!top || top.kind === "dir" || top.kind === "imported") ? `<button type="button" class="icon-btn" id="layoutBtn" title="Switch grid/list">${S.homeLayout === "grid" ? "☰" : "⊞"}</button>` : ""}
         </div>
 
         ${listHtml}
@@ -1592,18 +1880,19 @@
     const rs = el.querySelector("#homeResumeBtn");
     if (rs) rs.onclick = () => go("quiz");
     const rfAll = el.querySelector("#homeRefreshAllBtn");
-    if (rfAll) rfAll.onclick = () => loadCurrentHomeView(true);
+    if (rfAll) rfAll.onclick = () => syncLatestUiAndData({ refreshData: true, forceReloadUi: false });
     const fr = el.querySelector("#homeFriendsBtn");
     if (fr) fr.onclick = () => go("friends");
+    const eImp = el.querySelector("#emptyImportBtn");
+    if (eImp) eImp.onclick = () => go("settings");
+    const eApi = el.querySelector("#emptyApiBtn");
+    if (eApi) eApi.onclick = () => go("settings");
     const ch = el.querySelector("#crumbHome");
-    if (ch) ch.onclick = () => { _homeNav = []; S.homeSearch = ""; _homeCache.key = ""; loadCurrentHomeView(false); };
+    if (ch) ch.onclick = () => { _homeNav = []; S.homeSearch = ""; _homeCache.key = ""; if (apiReady) loadCurrentHomeView(false); else render(); };
     el.querySelectorAll("[data-crumb]").forEach((b) => {
-      b.onclick = () => { _homeNav = _homeNav.slice(0, Number(b.dataset.crumb) + 1); S.homeSearch = ""; _homeCache.key = ""; loadCurrentHomeView(false); };
+      b.onclick = () => { _homeNav = _homeNav.slice(0, Number(b.dataset.crumb) + 1); S.homeSearch = ""; _homeCache.key = ""; if (apiReady) loadCurrentHomeView(false); else render(); };
     });
-    el.querySelector("#homeSyncBtn").onclick = () => {
-      if (isImportedView) toast(`${imported.length} imported MCQs ready offline`);
-      else loadCurrentHomeView(true);
-    };
+    el.querySelector("#homeSyncBtn").onclick = () => syncLatestUiAndData({ refreshData: true, forceReloadUi: false });
     el.querySelector("#homeSearchInput").oninput = (e) => {
       S.homeSearch = e.target.value;
       const pos = e.target.selectionStart;
@@ -1614,14 +1903,12 @@
     const lb = el.querySelector("#layoutBtn");
     if (lb) lb.onclick = () => { S.homeLayout = S.homeLayout === "grid" ? "list" : "grid"; save(); render(); };
 
-    const oi = el.querySelector("#openImportedRootBtn");
-    if (oi) oi.onclick = () => { _homeNav = [{ kind: "imported", id: "imported", name: "Imported Excel / CSV" }]; S.homeSearch = ""; render(); };
     el.querySelectorAll("[data-open-imp-sub]").forEach((b) => {
       b.onclick = () => { _homeNav.push({ kind: "imp_sub", id: b.dataset.openImpSub, name: b.dataset.openImpSub }); S.homeSearch = ""; render(); };
     });
     el.querySelectorAll("[data-imp-ch]").forEach((b) => {
       b.onclick = () => {
-        const chItems = imported.filter((it) => it.subject === top.id && it.chapter === b.dataset.impCh);
+        const chItems = imported.filter((it) => (it.subject || "General") === top.id && (it.chapter || "General") === b.dataset.impCh);
         openSetPickerModal(b.dataset.impCh, top.id, chItems, b.dataset.mode);
       };
     });
@@ -1703,7 +1990,7 @@
             </div>
           </div>
 
-          <h1 class="q-text">${esc(q.q)}</h1>
+          <h1 class="q-text">${fmtBilingualQ(q)}</h1>
 
           <div class="col">
             ${q.options.map((opt) => {
@@ -1717,19 +2004,19 @@
               return `
                 <button type="button" class="option-btn ${cls}" data-pick="${opt.key}" ${reveal ? "disabled" : ""}>
                   <span class="option-key">${opt.key}</span>
-                  <span class="opt-text flex-1">${esc(opt.text)}</span>
+                  <span class="opt-text flex-1">${fmtBilingualOpt(q, opt)}</span>
                 </button>
               `;
             }).join("")}
           </div>
 
-          ${(reveal || S.quizShowNote) && q.e ? `
+          ${(reveal || S.quizShowNote) && (q.e || (q.en && q.en.e) || (q.hi && q.hi.e)) ? `
             <div class="banner banner-info">
               <div class="row-between">
                 <span class="t-h3 t-pri">${esc(t("explanation"))}</span>
                 <span class="badge badge-ok">Ans: ${q.ans}</span>
               </div>
-              <p class="exp-text">${esc(q.e)}</p>
+              <p class="exp-text">${fmtBilingualExp(q)}</p>
             </div>
           ` : ""}
         </div>
@@ -1911,12 +2198,12 @@
                   <button type="button" class="btn btn-sm" data-res-rep="${esc(it.q.id)}">${SVG.flag}</button>
                 </div>
               </div>
-              <p class="t-h3">${esc(it.q.q)}</p>
+              <p class="t-h3">${fmtBilingualQ(it.q)}</p>
               <div class="row-wrap">
                 <span class="badge ${it.status === "correct" ? "badge-ok" : "badge-err"}">Your Answer: ${it.userAns || "Skipped"}</span>
                 <span class="badge badge-ok">Correct: ${it.q.ans}</span>
               </div>
-              ${S.showReviewNotes && it.q.e ? `<div class="card-muted t-xs">${esc(it.q.e)}</div>` : ""}
+              ${S.showReviewNotes && (it.q.e || (it.q.en && it.q.en.e) || (it.q.hi && it.q.hi.e)) ? `<div class="card-muted t-xs">${fmtBilingualExp(it.q)}</div>` : ""}
             </div>
           `).join("") || `<div class="card t-center t-xs">No questions in this filter.</div>`}
         </div>
@@ -1992,8 +2279,8 @@
                   </div>
                   <button type="button" class="btn btn-sm btn-danger" data-bm-rm="${esc(it.id)}">Remove</button>
                 </div>
-                <p class="t-h3">${esc(it.q)}</p>
-                ${rev ? `<div class="banner banner-ok"><p class="t-sm t-ok t-bold">Answer: ${it.ans}${ansOpt ? " — " + esc(ansOpt.text) : ""}</p>${it.e ? `<p class="t-xs mt-1">${esc(it.e)}</p>` : ""}</div>` : ""}
+                <p class="t-h3">${fmtBilingualQ(it)}</p>
+                ${rev ? `<div class="banner banner-ok"><p class="t-sm t-ok t-bold">Answer: ${it.ans}${ansOpt ? " — " + fmtBilingualOpt(it, ansOpt) : ""}</p>${(it.e || (it.en && it.en.e) || (it.hi && it.hi.e)) ? `<p class="t-xs mt-1">${fmtBilingualExp(it)}</p>` : ""}</div>` : ""}
                 <div class="row gap-2">
                   <button type="button" class="btn btn-soft btn-sm flex-1" data-bm-rev="${esc(it.id)}">${rev ? "Hide Answer" : "Reveal Answer"}</button>
                   <button type="button" class="btn btn-sm" data-bm-rep="${esc(it.id)}">${SVG.flag}</button>
@@ -2188,21 +2475,7 @@
       applyThemeAndFont(); save(); renderChrome();
     };
     el.querySelector("#profSourcesBtn").onclick = () => go("settings");
-    el.querySelector("#profCheckUpdBtn").onclick = async () => {
-      if (FB) {
-        const res = FB.checkAppUpdate();
-        if (res.native) { toast("Checking GitHub / Drive for updates..."); return; }
-      }
-      const mUrl = (CFG.updater && CFG.updater.githubManifestUrl) || "manifest.json";
-      try {
-        const r = await fetch(mUrl, { cache: "no-store" });
-        if (!r.ok) throw 0;
-        const m = await r.json();
-        toast(`Latest version on GitHub: v${m.version || S.packVersion}`);
-      } catch (_) {
-        go("updates");
-      }
-    };
+    el.querySelector("#profCheckUpdBtn").onclick = () => syncLatestUiAndData({ refreshData: true, forceReloadUi: false });
     el.querySelector("#profReportBtn").onclick = () => { const first = allAvailableQuestions()[0]; openReportModal(first ? qView(first) : null); };
     el.querySelector("#helpWA").onclick = () => openAdminContact("wa");
     el.querySelector("#helpTG").onclick = () => openAdminContact("tg");
@@ -2226,27 +2499,36 @@
 
   /* ===================== SCREEN 6d: UPDATES & NOTICES ===================== */
   function renderUpdates(el) {
+    const lm = S.latestManifest;
+    const remoteVer = lm && lm.version ? String(lm.version) : "";
+    const hasNew = !!(S.updateAvailable && remoteVer);
+    const notes = (lm && lm.notes) || "Latest UI bundle & improvements from GitHub.";
+
     el.innerHTML = `
       <div class="screen">
-        ${S.updateAvailable ? `
+        ${hasNew ? `
           <div class="banner banner-info col">
             <div class="row-between">
               <div>
-                <h2 class="t-h2">Drive Update Available • v1.0.3</h2>
-                <p class="t-xs">+40 new Polity MCQs • 1.2 MB UI/data pack</p>
+                <h2 class="t-h2">UI Update Available • v${esc(remoteVer)}</h2>
+                <p class="t-xs">${esc(notes)}</p>
               </div>
               <span class="badge badge-pri">New</span>
             </div>
-            <div class="progress hidden" id="updProgWrap"><div id="updProgBar" style="width:0%"></div></div>
             <div class="row gap-2">
               <button type="button" class="btn btn-sm flex-1" id="updLaterBtn">Later</button>
-              <button type="button" class="btn btn-primary btn-sm flex-1" id="updDownloadBtn">Download Now</button>
+              <button type="button" class="btn btn-primary btn-sm flex-1" id="updDownloadBtn">Update Now</button>
             </div>
           </div>
         ` : `
-          <div class="banner banner-ok">
-            <p class="t-sm t-ok t-bold">You're up to date (v${esc(S.packVersion)})</p>
-            <p class="t-xs">All offline packs match the latest Drive manifest.</p>
+          <div class="banner banner-ok col">
+            <div class="row-between">
+              <div>
+                <p class="t-sm t-ok t-bold">UI version v${esc(S.packVersion)}</p>
+                <p class="t-xs">Tap Sync to pull the latest UI &amp; data updates immediately.</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="updSyncNowBtn">↻ Sync UI</button>
+            </div>
           </div>
         `}
 
@@ -2280,28 +2562,11 @@
     const later = el.querySelector("#updLaterBtn");
     if (later) later.onclick = () => { S.updateDismissed = true; save(); go("home"); };
     const dl = el.querySelector("#updDownloadBtn");
-    if (dl) dl.onclick = () => {
-      dl.disabled = true;
-      dl.textContent = "Downloading...";
-      const wrap = el.querySelector("#updProgWrap");
-      const bar = el.querySelector("#updProgBar");
-      wrap.classList.remove("hidden");
-      let p = 0;
-      const iv = setInterval(() => {
-        p += 25;
-        bar.style.width = p + "%";
-        if (p >= 100) {
-          clearInterval(iv);
-          S.packVersion = "1.0.3";
-          S.updateAvailable = false;
-          save();
-          render();
-          toast("Updated to pack v1.0.3!");
-        }
-      }, 180);
-    };
+    if (dl) dl.onclick = () => syncLatestUiAndData({ refreshData: true, forceReloadUi: true });
+    const sn = el.querySelector("#updSyncNowBtn");
+    if (sn) sn.onclick = () => syncLatestUiAndData({ refreshData: true, forceReloadUi: true });
     el.querySelector("#updDailyBtn").onclick = () => {
-      const pool = allAvailableQuestions(); if (!pool.length) { toast("Open one chapter from Home first!"); return; } const ids = D.seededShuffle(pool, "daily_2026_12_25").slice(0, 5).map((x) => x.id);
+      const pool = allAvailableQuestions(); if (!pool.length) { toast("Import an Excel file or open one chapter from Home first!"); return; } const ids = D.seededShuffle(pool, "daily_2026_12_25").slice(0, 5).map((x) => x.id);
       startQuiz("Daily Quiz • 25 Dec", "Mixed", ids, "exam");
     };
   }
@@ -2672,7 +2937,7 @@
           </div>
           ${b.timerSec ? `<div class="progress ${b.timeLeft <= 8 ? "progress-err" : ""}"><div id="btTimerBar" style="width:${timerPct}%"></div></div>` : ""}
 
-          <h1 class="q-text">${esc(q.q)}</h1>
+          <h1 class="q-text">${fmtBilingualQ(q)}</h1>
 
           <div class="col">
             ${q.options.map((opt) => {
@@ -2684,13 +2949,13 @@
               return `
                 <button type="button" class="option-btn ${cls}" data-bpick="${opt.key}" ${pick ? "disabled" : ""}>
                   <span class="option-key">${opt.key}</span>
-                  <span class="opt-text flex-1">${esc(opt.text)}</span>
+                  <span class="opt-text flex-1">${fmtBilingualOpt(q, opt)}</span>
                 </button>
               `;
             }).join("")}
           </div>
 
-          ${pick && q.e ? `<div class="banner banner-info"><p class="t-xs">${esc(q.e)}</p></div>` : ""}
+          ${pick && (q.e || (q.en && q.en.e) || (q.hi && q.hi.e)) ? `<div class="banner banner-info"><p class="t-xs">${fmtBilingualExp(q)}</p></div>` : ""}
         </div>
 
         <div class="row gap-2">
@@ -2902,8 +3167,33 @@
     }
   }
 
+  syncApiConfig();
   render();
   hydrateOfflineStore();
+  // Quietly detect real UI version from local manifest.json or native Android shell
+  (function syncBootVersion() {
+    if (FB && typeof FB.getAppInfo === "function") {
+      const info = FB.getAppInfo();
+      if (info && info.uiVersion && isNewerVersion(info.uiVersion, S.packVersion)) {
+        S.packVersion = info.uiVersion;
+        save();
+        renderChrome();
+      }
+    }
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      fetch("manifest.json?t=" + Date.now(), { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((m) => {
+          if (m && m.version && m.version !== S.packVersion) {
+            S.packVersion = String(m.version);
+            S.latestManifest = m;
+            save();
+            renderChrome();
+          }
+        })
+        .catch(() => {});
+    }
+  })();
   // Restore real Firebase Auth session automatically once firebase-config.js is configured
   if (FB && FB.isConfigured()) {
     if (FB.checkRedirectResult) FB.checkRedirectResult().catch(() => {});

@@ -57,13 +57,29 @@
       .replace(/[\s_\-./()]+/g, "");
   }
 
-  function findCol(headers, aliases) {
+  function findCol(headers, aliases, startFrom, endBefore) {
+    const start = Math.max(0, startFrom || 0);
+    const end = endBefore != null ? Math.min(headers.length, endBefore) : headers.length;
     for (let i = 0; i < aliases.length; i++) {
       const target = normHeader(aliases[i]);
-      const pos = headers.indexOf(target);
-      if (pos >= 0) return pos;
+      for (let j = start; j < end; j++) {
+        if (headers[j] === target) return j;
+      }
     }
     return -1;
+  }
+
+  function findAllCols(headers, aliases) {
+    const targets = new Set(aliases.map(normHeader));
+    const found = [];
+    for (let j = 0; j < headers.length; j++) {
+      if (targets.has(headers[j])) found.push(j);
+    }
+    return found;
+  }
+
+  function hasDevanagari(s) {
+    return /[\u0900-\u097F]/.test(String(s || ""));
   }
 
   function normalizeAnswer(raw) {
@@ -71,6 +87,8 @@
       .toUpperCase()
       .replace(/[().\s:]/g, "")
       .replace(/^(OPTION|OPT|ANS|ANSWER|CORRECT)/, "");
+    const hiMap = { "ए": "A", "अ": "A", "बी": "B", "ब": "B", "सी": "C", "स": "C", "डी": "D", "द": "D", "ई": "E" };
+    if (hiMap[ans]) return hiMap[ans];
     if ("12345".includes(ans) && ans.length === 1) {
       return "ABCDE"[Number(ans) - 1];
     }
@@ -80,11 +98,28 @@
     return "ABCDE".includes(ans) && ans.length === 1 ? ans : "";
   }
 
+  function buildBlockMap(head, startFrom, endBefore) {
+    return {
+      subject: findCol(head, ["subject", "sub", "category", "विषय"], startFrom, endBefore),
+      chapter: findCol(head, ["chapter", "topic", "set", "unit", "अध्याय", "पाठ"], startFrom, endBefore),
+      question: findCol(head, ["question", "questionen", "ques", "q", "mcq", "प्रश्न"], startFrom, endBefore),
+      optionA: findCol(head, ["optiona", "optionaen", "opta", "a", "option1", "opt1", "विकल्पa"], startFrom, endBefore),
+      optionB: findCol(head, ["optionb", "optionben", "optb", "b", "option2", "opt2", "विकल्पb"], startFrom, endBefore),
+      optionC: findCol(head, ["optionc", "optioncen", "optc", "c", "option3", "opt3", "विकल्पc"], startFrom, endBefore),
+      optionD: findCol(head, ["optiond", "optionden", "optd", "d", "option4", "opt4", "विकल्पd"], startFrom, endBefore),
+      optionE: findCol(head, ["optione", "optioneen", "opte", "e", "option5", "opt5", "विकल्पe"], startFrom, endBefore),
+      answer: findCol(head, ["answer", "ans", "correct", "correctanswer", "rightanswer", "key", "उत्तर"], startFrom, endBefore),
+      explanation: findCol(head, ["explanation", "explanationen", "exp", "solution", "sol", "note", "व्याख्या"], startFrom, endBefore),
+      exam: findCol(head, ["exam", "tag", "source", "pyq", "परीक्षा"], startFrom, endBefore),
+      year: findCol(head, ["year", "yr", "वर्ष"], startFrom, endBefore)
+    };
+  }
+
   function parseSpreadsheetRows(parsed, opts) {
-    if (!parsed || !parsed.length) return { items: [], skipped: 0 };
+    if (!parsed || !parsed.length) return { items: [], skipped: 0, hasBilingual: false };
     const o = opts || {};
     const defaultSubject = cleanCell(o.defaultSubject) || "Imported";
-    const defaultChapter = cleanCell(o.defaultChapter) || "Imported Set";
+    const defaultChapter = cleanCell(o.defaultChapter) || "General";
     const sourceLabel = cleanCell(o.sourceLabel) || "File Import";
     const tagPrefix = cleanCell(o.tagPrefix) || "imp";
 
@@ -104,69 +139,115 @@
     if (headerIdx < 0) headerIdx = 0;
 
     const head = (parsed[headerIdx] || []).map(normHeader);
-    const colMap = {
-      subject: findCol(head, ["subject", "sub", "category", "विषय"]),
-      chapter: findCol(head, ["chapter", "topic", "set", "unit", "अध्याय", "पाठ"]),
-      question: findCol(head, ["question", "questionen", "ques", "q", "mcq", "प्रश्न"]),
-      optionA: findCol(head, ["optiona", "optionaen", "opta", "a", "option1", "opt1", "विकल्पa"]),
-      optionB: findCol(head, ["optionb", "optionben", "optb", "b", "option2", "opt2", "विकल्पb"]),
-      optionC: findCol(head, ["optionc", "optioncen", "optc", "c", "option3", "opt3", "विकल्पc"]),
-      optionD: findCol(head, ["optiond", "optionden", "optd", "d", "option4", "opt4", "विकल्पd"]),
-      optionE: findCol(head, ["optione", "optioneen", "opte", "e", "option5", "opt5", "विकल्पe"]),
-      answer: findCol(head, ["answer", "ans", "correct", "correctanswer", "rightanswer", "key", "उत्तर"]),
-      explanation: findCol(head, ["explanation", "explanationen", "exp", "solution", "sol", "note", "व्याख्या"]),
-      exam: findCol(head, ["exam", "tag", "source", "year", "pyq", "परीक्षा"]),
-      // Optional Hindi columns for bilingual Excel sheets
-      questionHi: findCol(head, ["questionhi", "qhi", "queshi", "hindi", "प्रश्नहिंदी"]),
-      optionAHi: findCol(head, ["optionahi", "optahi", "ahi"]),
-      optionBHi: findCol(head, ["optionbhi", "optbhi", "bhi"]),
-      optionCHi: findCol(head, ["optionchi", "optchi", "chi"]),
-      optionDHi: findCol(head, ["optiondhi", "optdhi", "dhi"]),
-      optionEHi: findCol(head, ["optionehi", "optehi", "ehi"]),
-      explanationHi: findCol(head, ["explanationhi", "exphi", "solutionhi"])
+    const qCols = findAllCols(head, ["question", "questionen", "ques", "q", "mcq", "प्रश्न"]);
+    const isSideBySide = qCols.length >= 2;
+
+    // Split into block 1 and optional side-by-side block 2 (e.g., EN cols 0..11, HI cols 12..20)
+    let splitAt = head.length;
+    if (isSideBySide) {
+      const secondQ = qCols[1];
+      // If a `topic`/`chapter`/`subject` header sits immediately before the 2nd Question column, include it in block 2
+      splitAt = secondQ;
+      const prevNorm = secondQ > 0 ? head[secondQ - 1] : "";
+      if (["topic", "chapter", "subject", "sub", "category", "set", "unit"].includes(prevNorm)) {
+        splitAt = secondQ - 1;
+      }
+    }
+
+    const colMap = buildBlockMap(head, 0, splitAt);
+    const hiBlock = isSideBySide ? buildBlockMap(head, splitAt, head.length) : null;
+
+    // Explicit *_HI columns (single-block bilingual sheets)
+    const expHiCols = {
+      chapter: findCol(head, ["topichi", "chapterhi", "विषयहिंदी", "अध्यायहिंदी"]),
+      question: findCol(head, ["questionhi", "qhi", "queshi", "hindi", "प्रश्नहिंदी"]),
+      optionA: findCol(head, ["optionahi", "optahi", "ahi"]),
+      optionB: findCol(head, ["optionbhi", "optbhi", "bhi"]),
+      optionC: findCol(head, ["optionchi", "optchi", "chi"]),
+      optionD: findCol(head, ["optiondhi", "optdhi", "dhi"]),
+      optionE: findCol(head, ["optionehi", "optehi", "ehi"]),
+      answer: findCol(head, ["answerhi", "anshi"]),
+      explanation: findCol(head, ["explanationhi", "exphi", "solutionhi"])
     };
+
+    // If multi-sheet workbook has no Subject column and sheet name represents the subject (e.g., Physics/Chemistry/Biology/Environment)
+    const resolvedDefaultSubject =
+      colMap.subject < 0 && o.sheetAsSubject ? (cleanCell(o.sheetName) || defaultSubject) : defaultSubject;
+    const resolvedDefaultChapter =
+      colMap.subject < 0 && o.sheetAsSubject ? "General" : defaultChapter;
+
+    const getCell = (row, idx) => (idx >= 0 ? cleanCell(row[idx]) : "");
 
     const items = [];
     let skipped = 0;
+    let bilingualCount = 0;
 
     for (let r = headerIdx + 1; r < parsed.length; r++) {
       const row = parsed[r] || [];
-      if (!row.map((x) => String(x == null ? "" : x).trim()).join("")) continue;
-      const f = (key) => {
-        const i = colMap[key];
-        return i >= 0 ? cleanCell(row[i]) : "";
+      if (!row.length) continue;
+      let anyNonEmpty = false;
+      for (let c = 0; c < row.length; c++) {
+        if (row[c] != null && String(row[c]).trim() !== "") { anyNonEmpty = true; break; }
+      }
+      if (!anyNonEmpty) continue;
+
+      const f1 = (key) => getCell(row, colMap[key]);
+      const f2 = (key) => {
+        if (hiBlock && hiBlock[key] >= 0) return getCell(row, hiBlock[key]);
+        if (expHiCols[key] >= 0) return getCell(row, expHiCols[key]);
+        return "";
       };
 
-      const qText = f("question") || f("questionHi");
+      let q1 = f1("question");
+      let q2 = f2("question");
+      let o1 = { A: f1("optionA"), B: f1("optionB"), C: f1("optionC"), D: f1("optionD"), E: f1("optionE") };
+      let o2 = {
+        A: f2("optionA"), B: f2("optionB"), C: f2("optionC"), D: f2("optionD"), E: f2("optionE")
+      };
+      let e1 = f1("explanation");
+      let e2 = f2("explanation");
+      let ch1 = f1("chapter");
+      let ch2 = f2("chapter");
+
+      // Ensure English is stored in `en` and Hindi in `hi` even if a sheet puts Hindi first
+      if (q1 && q2 && hasDevanagari(q1) && !hasDevanagari(q2)) {
+        const tq = q1; q1 = q2; q2 = tq;
+        const to = o1; o1 = o2; o2 = to;
+        const te = e1; e1 = e2; e2 = te;
+        const tc = ch1; ch1 = ch2; ch2 = tc;
+      }
+
+      const qEnText = q1 || q2;
+      const qHiText = q2 || q1;
       const optsEn = {
-        A: f("optionA"),
-        B: f("optionB"),
-        C: f("optionC"),
-        D: f("optionD"),
-        E: f("optionE")
+        A: o1.A || o2.A, B: o1.B || o2.B, C: o1.C || o2.C, D: o1.D || o2.D, E: o1.E || o2.E
       };
       const optsHi = {
-        A: f("optionAHi") || optsEn.A,
-        B: f("optionBHi") || optsEn.B,
-        C: f("optionCHi") || optsEn.C,
-        D: f("optionDHi") || optsEn.D,
-        E: f("optionEHi") || optsEn.E
+        A: o2.A || o1.A, B: o2.B || o1.B, C: o2.C || o1.C, D: o2.D || o1.D, E: o2.E || o1.E
       };
-      const ans = normalizeAnswer(f("answer"));
-      if (!qText || !ans || (!optsEn[ans] && !optsHi[ans])) {
+
+      const ans = normalizeAnswer(f1("answer")) || normalizeAnswer(f2("answer"));
+      if (!qEnText || !ans || (!optsEn[ans] && !optsHi[ans])) {
         skipped++;
         continue;
       }
 
-      const subject = f("subject") || defaultSubject;
-      const chapter = f("chapter") || defaultChapter;
-      const qHiText = f("questionHi") || qText;
-      const expEn = f("explanation");
-      const expHi = f("explanationHi") || expEn;
+      if (q1 && q2 && q1 !== q2) bilingualCount++;
+
+      const subject = f1("subject") || resolvedDefaultSubject;
+      const chapter = ch1 || ch2 || resolvedDefaultChapter;
+      const examRaw = f1("exam");
+      const yearRaw = f1("year");
+      let examTag = examRaw;
+      if (yearRaw && !examRaw.includes(yearRaw)) {
+        examTag = examRaw ? `${examRaw} (${yearRaw})` : yearRaw;
+      }
+      const expEn = e1 || e2;
+      const expHi = e2 || e1;
       const id =
         tagPrefix +
         "_" +
-        (subject + "_" + chapter + "_" + qText.slice(0, 24))
+        (subject + "_" + chapter + "_" + qEnText.slice(0, 24))
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "_")
           .replace(/^_|_$/g, "") +
@@ -179,13 +260,14 @@
         fileId: subject.toLowerCase().replace(/[^a-z0-9]+/g, "_") || "general",
         subject,
         chapter,
-        exam: f("exam") || sourceLabel,
-        en: { q: qText, o: optsEn, e: expEn },
+        chapterHi: ch2 && ch2 !== ch1 ? ch2 : "",
+        exam: examTag || sourceLabel,
+        en: { q: qEnText, o: optsEn, e: expEn },
         hi: { q: qHiText, o: optsHi, e: expHi },
         ans
       });
     }
-    return { items, skipped };
+    return { items, skipped, hasBilingual: bilingualCount > 0, bilingualCount };
   }
 
   function parseTSV(text) {
@@ -398,6 +480,8 @@
       const res = parseSpreadsheetRows(rows, {
         defaultSubject: baseName,
         defaultChapter: def.name,
+        sheetName: def.name,
+        sheetAsSubject: sheetDefs.length > 1,
         sourceLabel: fileName,
         tagPrefix: "xlsx_s" + (s + 1)
       });
@@ -405,7 +489,8 @@
         name: def.name,
         rowCount: rows.length,
         items: res.items,
-        skipped: res.skipped
+        skipped: res.skipped,
+        bilingualCount: res.bilingualCount || 0
       });
     }
 
@@ -415,12 +500,12 @@
   function parseSpreadsheetML(xmlText, fileName) {
     const doc = parseXmlDoc(xmlText);
     const baseName = String(fileName || "Excel XML").replace(/\.(xml|xls)$/i, "");
-    const sheets = [];
+    const rawSheets = [];
     const nodes = doc.getElementsByTagName("*");
     for (let i = 0; i < nodes.length; i++) {
       if (nodes[i].localName !== "Worksheet") continue;
       const ws = nodes[i];
-      const name = ws.getAttribute("ss:Name") || ws.getAttribute("Name") || ("Sheet " + (sheets.length + 1));
+      const name = ws.getAttribute("ss:Name") || ws.getAttribute("Name") || ("Sheet " + (rawSheets.length + 1));
       const rows = [];
       const rowNodes = ws.getElementsByTagName("*");
       for (let r = 0; r < rowNodes.length; r++) {
@@ -437,14 +522,19 @@
         }
         if (rowArr.length) rows.push(rowArr);
       }
-      const res = parseSpreadsheetRows(rows, {
-        defaultSubject: baseName,
-        defaultChapter: name,
-        sourceLabel: fileName,
-        tagPrefix: "xlsxml_s" + (sheets.length + 1)
-      });
-      sheets.push({ name, rowCount: rows.length, items: res.items, skipped: res.skipped });
+      rawSheets.push({ name, rows });
     }
+    const sheets = rawSheets.map((rs, idx) => {
+      const res = parseSpreadsheetRows(rs.rows, {
+        defaultSubject: baseName,
+        defaultChapter: rs.name,
+        sheetName: rs.name,
+        sheetAsSubject: rawSheets.length > 1,
+        sourceLabel: fileName,
+        tagPrefix: "xlsxml_s" + (idx + 1)
+      });
+      return { name: rs.name, rowCount: rs.rows.length, items: res.items, skipped: res.skipped, bilingualCount: res.bilingualCount || 0 };
+    });
     return { fileName, fileType: "xls-xml", sheets };
   }
 

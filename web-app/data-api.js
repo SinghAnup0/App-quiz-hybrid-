@@ -7,8 +7,22 @@
 
   const CFG = window.PW_CONFIG || {};
   const API_CFG = CFG.dataApi || {};
-  const BASE_URL = (API_CFG.baseUrl || "https://git-hub-public-mc-qwithsecure.vercel.app/api/get-data").replace(/\/+$/, "");
+  let customBaseUrl = String(API_CFG.baseUrl || "").trim().replace(/\/+$/, "");
   const BAD_CELL_RE = /^#(VALUE!|N\/A|REF!|NAME\?|DIV\/0!|NUM!|NULL!)$/i;
+
+  function getBaseUrl() {
+    return customBaseUrl;
+  }
+
+  function setBaseUrl(url) {
+    const cleanUrl = String(url || "").trim().replace(/\/+$/, "");
+    customBaseUrl = /^https?:\/\//i.test(cleanUrl) ? cleanUrl : "";
+    return customBaseUrl;
+  }
+
+  function isConfigured() {
+    return !!customBaseUrl;
+  }
 
   function clean(v) {
     const s = String(v == null ? "" : v).trim();
@@ -17,6 +31,8 @@
 
   function normAns(raw) {
     let a = clean(raw).toUpperCase().replace(/[().\s:]/g, "").replace(/^(OPTION|OPT|ANS|ANSWER|CORRECT)/, "");
+    const hiMap = { "ए": "A", "अ": "A", "बी": "B", "ब": "B", "सी": "C", "स": "C", "डी": "D", "द": "D", "ई": "E" };
+    if (hiMap[a]) return hiMap[a];
     if ("12345".includes(a) && a.length === 1) return "ABCDE"[Number(a) - 1];
     if (a.length > 1 && "ABCDE".includes(a[0]) && !/[A-Z]/.test(a[1])) return a[0];
     return "ABCDE".includes(a) && a.length === 1 ? a : "";
@@ -31,7 +47,10 @@
   }
 
   async function apiJson(params) {
-    const url = BASE_URL + "?" + new URLSearchParams(params).toString();
+    if (!customBaseUrl) {
+      throw new Error("No API URL configured. Add one in Settings → Sources.");
+    }
+    const url = customBaseUrl + "?" + new URLSearchParams(params).toString();
     const res = await fetch(url, { cache: "no-store" });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || data.error) {
@@ -41,6 +60,7 @@
   }
 
   async function fetchVersion() {
+    if (!customBaseUrl) return null;
     try {
       const data = await apiJson({ action: "getversion" });
       if (data.version && store()) {
@@ -373,7 +393,9 @@
   }
 
   window.PW_API = {
-    BASE_URL,
+    getBaseUrl,
+    setBaseUrl,
+    isConfigured,
     rootPathForLang,
     fetchVersion,
     exploreFolder,
