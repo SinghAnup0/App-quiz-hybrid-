@@ -160,9 +160,34 @@
   async function signInWithGoogle() {
     const st = await init();
     requireLive(st);
+    if (location.protocol !== "https:" && location.protocol !== "http:") {
+      throw new Error("Open https://singhanup0.github.io/App-quiz-hybrid-/web-app/ to sign in with Google.");
+    }
     const provider = new window.firebase.auth.GoogleAuthProvider();
-    const cred = await _auth.signInWithPopup(provider);
-    return { mode: "live", user: cred.user };
+    provider.setCustomParameters({ prompt: "select_account" });
+    try {
+      const cred = await _auth.signInWithPopup(provider);
+      return { mode: "live", user: cred.user };
+    } catch (err) {
+      const code = (err && err.code) || "";
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+        await _auth.signInWithRedirect(provider);
+        return { mode: "redirect", user: null };
+      }
+      throw err;
+    }
+  }
+
+  async function checkRedirectResult() {
+    if (!hasRealConfig()) return null;
+    const st = await init();
+    if (!st.ready || !_auth) return null;
+    try {
+      const res = await _auth.getRedirectResult();
+      return (res && res.user) ? res.user : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   async function sendPasswordReset(email) {
@@ -362,6 +387,7 @@
     signInWithEmail,
     signUpWithEmail,
     signInWithGoogle,
+    checkRedirectResult,
     sendPasswordReset,
     signOut,
     verifyAuthorizedDevice,

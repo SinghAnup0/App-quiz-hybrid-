@@ -716,6 +716,7 @@
           : (S.authMode === "signup"
             ? await FB.signUpWithEmail(email, password)
             : await FB.signInWithEmail(email, password));
+        if (res && res.mode === "redirect") return;
         await verifyAndEnter(res.user);
       } catch (err) {
         S.isAuthed = false;
@@ -2698,6 +2699,7 @@
   tryAutoLoadCsv();
   // Restore real Firebase Auth session automatically once firebase-config.js is configured
   if (FB && FB.isConfigured()) {
+    if (FB.checkRedirectResult) FB.checkRedirectResult().catch(() => {});
     FB.onAuthStateChanged(async (u) => {
       if (!u) {
         if (S.isAuthed) {
