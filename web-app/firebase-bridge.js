@@ -268,25 +268,29 @@
 
   async function createQuizRoom(roomCode, meta, hostPlayer) {
     const st = await init();
-    if (!st.ready) return { mode: "demo" };
-    const code = String(roomCode || "").toUpperCase();
+    if (!st.ready) throw new Error("Firebase is not ready.");
+    const code = String(roomCode || "").trim().toUpperCase();
     const roomRef = _db.collection("quiz_rooms").doc(code);
-    await roomRef.set({
-      hostUid: hostPlayer.id,
+    const payload = {
+      hostUid: String(hostPlayer.id),
       status: "waiting",
-      mode: meta.mode,
-      scope: meta.scope,
-      count: meta.count,
-      timerSec: meta.timerSec,
-      maxPlayers: meta.maxPlayers,
-      seed: meta.seed,
-      questionRefs: meta.qIds,
-      dataVersion: meta.dataVersion || "1.0.2",
+      mode: ["subject", "chapter", "random"].includes(meta.mode) ? meta.mode : "random",
+      scope: String(meta.scope || "Quiz").slice(0, 120),
+      count: Math.max(1, Math.min(50, Math.round(Number(meta.count) || 1))),
+      timerSec: Math.max(0, Math.min(300, Math.round(Number(meta.timerSec) || 0))),
+      maxPlayers: Math.max(2, Math.min(50, Math.round(Number(meta.maxPlayers) || 5))),
+      seed: String(meta.seed || code).slice(0, 64),
+      questionRefs: (Array.isArray(meta.qIds) ? meta.qIds : []).slice(0, 50).map((x) => String(x)),
+      dataVersion: String(meta.dataVersion || "1.0.9").slice(0, 32),
       createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
-    });
-    await roomRef.collection("players").doc(hostPlayer.id).set({
-      name: hostPlayer.name,
-      lang: hostPlayer.lang || "EN",
+    };
+    if (meta.questionsPacked && typeof meta.questionsPacked === "string" && meta.questionsPacked.length <= 500000) {
+      payload.questionsPacked = meta.questionsPacked;
+    }
+    await roomRef.set(payload);
+    await roomRef.collection("players").doc(String(hostPlayer.id)).set({
+      name: String(hostPlayer.name || "Host").slice(0, 80),
+      lang: hostPlayer.lang === "HI" ? "HI" : "EN",
       score: 0,
       correct: 0,
       timeSec: 0,
@@ -299,15 +303,15 @@
 
   async function joinQuizRoom(roomCode, player) {
     const st = await init();
-    if (!st.ready) return { mode: "demo" };
-    const code = String(roomCode || "").toUpperCase();
+    if (!st.ready) throw new Error("Firebase is not ready.");
+    const code = String(roomCode || "").trim().toUpperCase();
     const roomRef = _db.collection("quiz_rooms").doc(code);
     const snap = await roomRef.get();
-    if (!snap.exists) throw new Error(`Room ${code} not found.`);
+    if (!snap.exists) throw new Error(`Room ${code} not found. Check the 6-character code.`);
     const roomData = snap.data() || {};
-    await roomRef.collection("players").doc(player.id).set({
-      name: player.name,
-      lang: player.lang || "EN",
+    await roomRef.collection("players").doc(String(player.id)).set({
+      name: String(player.name || "Friend").slice(0, 80),
+      lang: player.lang === "HI" ? "HI" : "EN",
       score: 0,
       correct: 0,
       timeSec: 0,
@@ -318,43 +322,46 @@
     return { mode: "live", room: roomData };
   }
 
-  function subscribeQuizRoom(roomCode, onRoom, onPlayers) {
+  function subscribeQuizRoom(roomCode, onRoom, onPlayers, onError) {
     clearRoomListeners();
     if (!_ready || !_db) return false;
-    const code = String(roomCode || "").toUpperCase();
+    const code = String(roomCode || "").trim().toUpperCase();
     const roomRef = _db.collection("quiz_rooms").doc(code);
+    const handleErr = (err) => {
+      if (typeof onError === "function") onError(err);
+    };
     _roomUnsubs.push(
       roomRef.onSnapshot((doc) => {
         if (doc.exists && typeof onRoom === "function") onRoom(doc.data() || {});
-      }, () => {})
+      }, handleErr)
     );
     _roomUnsubs.push(
       roomRef.collection("players").onSnapshot((qs) => {
         const list = [];
         qs.forEach((d) => list.push(Object.assign({ id: d.id }, d.data())));
         if (typeof onPlayers === "function") onPlayers(list);
-      }, () => {})
+      }, handleErr)
     );
     return true;
   }
 
   async function startQuizRoom(roomCode) {
-    if (!_ready || !_db) return { mode: "demo" };
-    const code = String(roomCode || "").toUpperCase();
+    if (!_ready || !_db) throw new Error("Firebase is not ready.");
+    const code = String(roomCode || "").trim().toUpperCase();
     await _db.collection("quiz_rooms").doc(code).update({ status: "playing" });
     return { mode: "live" };
   }
 
   async function updateMyPlayerScore(roomCode, player) {
     if (!_ready || !_db || !player || !player.id) return { mode: "demo" };
-    const code = String(roomCode || "").toUpperCase();
-    await _db.collection("quiz_rooms").doc(code).collection("players").doc(player.id).set({
-      name: player.name,
-      lang: player.lang || "EN",
-      score: player.score || 0,
-      correct: player.correct || 0,
-      timeSec: player.timeSec || 0,
-      answered: player.answered || 0,
+    const code = String(roomCode || "").trim().toUpperCase();
+    await _db.collection("quiz_rooms").doc(code).collection("players").doc(String(player.id)).set({
+      name: String(player.name || "Player").slice(0, 80),
+      lang: player.lang === "HI" ? "HI" : "EN",
+      score: Math.max(0, Math.min(20000, Number(player.score) || 0)),
+      correct: Math.max(0, Math.min(100, Math.round(Number(player.correct) || 0))),
+      timeSec: Math.max(0, Math.min(86400, Number(player.timeSec) || 0)),
+      answered: Math.max(0, Math.min(100, Math.round(Number(player.answered) || 0))),
       ready: true,
       updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });

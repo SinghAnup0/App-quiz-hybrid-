@@ -69,7 +69,7 @@ service cloud.firestore {
         && roomCode.size() >= 4 && roomCode.size() <= 16
         && request.resource.data.keys().hasOnly([
           'hostUid', 'status', 'mode', 'scope', 'count', 'timerSec',
-          'maxPlayers', 'seed', 'questionRefs', 'dataVersion', 'createdAt'
+          'maxPlayers', 'seed', 'questionRefs', 'questionsPacked', 'dataVersion', 'createdAt'
         ])
         && request.resource.data.hostUid == request.auth.uid
         && request.resource.data.status == 'waiting'
@@ -77,6 +77,7 @@ service cloud.firestore {
         && isBoundedStr(request.resource.data.scope, 120)
         && isBoundedStr(request.resource.data.seed, 64)
         && isBoundedStr(request.resource.data.dataVersion, 32)
+        && (!('questionsPacked' in request.resource.data) || isBoundedStr(request.resource.data.questionsPacked, 500000))
         && request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 50
         && request.resource.data.timerSec is int && request.resource.data.timerSec >= 0 && request.resource.data.timerSec <= 300
         && request.resource.data.maxPlayers is int && request.resource.data.maxPlayers >= 2 && request.resource.data.maxPlayers <= 50
@@ -86,7 +87,8 @@ service cloud.firestore {
         && request.resource.data.hostUid == resource.data.hostUid
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.status in ['waiting', 'playing', 'finished']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'questionRefs', 'timerSec']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'questionRefs', 'questionsPacked', 'timerSec'])
+        && (!('questionsPacked' in request.resource.data) || isBoundedStr(request.resource.data.questionsPacked, 500000));
       allow delete: if isAdmin() || (isApproved() && resource.data.hostUid == request.auth.uid);
 
       // Each player may only write to their own score document.
