@@ -212,23 +212,27 @@
   function wireChannel(slotId, dc, peerObj) {
     peerObj.dc = dc;
     dc.onopen = () => {
+      if (peerObj.state === "connected") return;
       clearConnectTimer(peerObj);
       peerObj.state = "connected";
       trace(slotId, `DataChannel "${dc.label}" OPEN ✓`);
       emitStatus(slotId, "connected", { peerName: peerObj.peerName, peerId: peerObj.peerId });
     };
     dc.onclose = () => {
+      if (peerObj.disposed || peerObj.state === "closed") return;
       clearConnectTimer(peerObj);
       peerObj.state = "closed";
       trace(slotId, `DataChannel closed`);
       emitStatus(slotId, "closed", { peerName: peerObj.peerName, peerId: peerObj.peerId });
     };
     dc.onerror = (ev) => {
+      if (peerObj.disposed) return;
       peerObj.state = "error";
       trace(slotId, `DataChannel error: ${(ev && ev.message) || "unknown"}`);
       emitStatus(slotId, "error", { peerName: peerObj.peerName, peerId: peerObj.peerId });
     };
     dc.onmessage = (ev) => {
+      if (peerObj.disposed) return;
       try {
         const msg = JSON.parse(String(ev.data || "{}"));
         if (msg && msg.type === "hello" && msg.player) {
@@ -247,10 +251,11 @@
     const iceServers = useStun ? PUBLIC_STUN_SERVERS : [];
     trace(slotId, `RTCPeerConnection created (${useStun ? "STUN enabled for different networks" : "iceServers: [] local Wi-Fi/hotspot"})`);
     const pc = new RTCPeerConnection({ iceServers });
-    const peerObj = { pc, dc: null, state: "new", peerName: "", peerId: "", useStun: !!useStun, connectTimer: null };
+    const peerObj = { pc, dc: null, state: "new", peerName: "", peerId: "", useStun: !!useStun, connectTimer: null, disposed: false };
     _peers.set(slotId, peerObj);
 
     pc.oniceconnectionstatechange = () => {
+      if (peerObj.disposed) return;
       trace(slotId, `iceConnectionState → ${pc.iceConnectionState}`);
       if (pc.iceConnectionState === "failed") {
         clearConnectTimer(peerObj);
@@ -266,8 +271,9 @@
     };
 
     pc.onconnectionstatechange = () => {
+      if (peerObj.disposed) return;
       trace(slotId, `connectionState → ${pc.connectionState}`);
-      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+      if ((pc.connectionState === "failed" || pc.connectionState === "closed") && peerObj.state !== pc.connectionState) {
         clearConnectTimer(peerObj);
         peerObj.state = pc.connectionState;
         emitStatus(slotId, pc.connectionState, { peerName: peerObj.peerName, peerId: peerObj.peerId });
@@ -280,9 +286,12 @@
   async function createHostInvite(meta, onProgress) {
     if (!isSupported()) throw new Error("WebRTC direct P2P is not supported in this browser.");
     _role = "host";
-    const slotId = "p_" + (++_slotSeq);
+    const slotId = (meta && meta.slotId) ? String(meta.slotId) : ("p_" + (++_slotSeq));
+    if (_peers.has(slotId)) removePeer(slotId);
     const useStun = !!(meta && meta.useStun);
     const peerObj = createPeer(slotId, useStun);
+    if (meta && meta.peerName) peerObj.peerName = meta.peerName;
+    if (meta && meta.peerId) peerObj.peerId = meta.peerId;
     const dc = peerObj.pc.createDataChannel("parikshawala-quiz", { ordered: true });
     wireChannel(slotId, dc, peerObj);
 
@@ -319,38 +328,41 @@
     return { slotId, code, candidateCount: ice.count, candidateTypes: ice.types };
   }
 
-  /** Host pastes a friend's Reply Code (`PWA1z....`) to finish the direct phone-to-phone link. */
+  /** Host applies a friend's Reply Code (`PWA1z....`) to finish the direct phone-to-phone link. */
   async function acceptFriendReply(slotId, rawCode) {
     const pkt = await decodePacket(rawCode);
     if (!pkt || pkt.prefix !== "PWA1" || !pkt.data || !pkt.data.s) {
       throw new Error("Invalid Reply Code. Paste the PWA1... code from your friend's phone.");
     }
     const peerObj = _peers.get(slotId);
-    if (!peerObj) throw new Error("Invite slot not found. Tap 'Invite Friend' again.");
-    peerObj.peerName = pkt.data.n || "Friend";
-    peerObj.peerId = pkt.data.id || slotId;
+    if (!peerObj || peerObj.disposed) throw new Error("Invite slot not found. Tap 'Invite Friend' again.");
+    if (peerObj.pc.signalingState !== "have-local-offer") {
+      trace(slotId, `Ignored duplicate answer (signalingState: ${peerObj.pc.signalingState})`);
+      return { peerName: peerObj.peerName, peerId: peerObj.peerId, lang: pkt.data.l || "EN" };
+    }
+    peerObj.peerName = pkt.data.n || peerObj.peerName || "Friend";
+    peerObj.peerId = pkt.data.id || peerObj.peerId || slotId;
     trace(slotId, `Applying SDP answer from ${peerObj.peerName}...`);
     await peerObj.pc.setRemoteDescription({ type: "answer", sdp: pkt.data.s });
     peerObj.state = "connecting";
     emitStatus(slotId, "connecting", { peerName: peerObj.peerName, peerId: peerObj.peerId });
 
-    // Surface a clear diagnostic if direct link stalls > 10s
     clearConnectTimer(peerObj);
     peerObj.connectTimer = setTimeout(() => {
-      if (peerObj.state === "connecting") {
-        trace(slotId, `TIMEOUT: still "${peerObj.pc.iceConnectionState}" after 10s`);
+      if (!peerObj.disposed && peerObj.state === "connecting") {
+        trace(slotId, `TIMEOUT: still "${peerObj.pc.iceConnectionState}" after 12s`);
         emitStatus(slotId, "failed", {
           peerName: peerObj.peerName,
           peerId: peerObj.peerId,
-          reason: "Connection timed out (10s). Try enabling 'Internet P2P (STUN)' or switch to 'Firebase Live'."
+          reason: "Connection timed out (12s). Try enabling 'Internet P2P (STUN)' or switch to 'Firebase Live'."
         });
       }
-    }, 10000);
+    }, 12000);
 
     return { peerName: peerObj.peerName, peerId: peerObj.peerId, lang: pkt.data.l || "EN" };
   }
 
-  /** Friend pastes Host's Invite Code (`PWO1z....`) and gets back a compact Reply Code (`PWA1z....`). */
+  /** Friend accepts Host's Invite Code (`PWO1z....`) and gets back a compact Reply Code (`PWA1z....`). */
   async function acceptHostInvite(rawCode, myPlayer, onProgress) {
     if (!isSupported()) throw new Error("WebRTC direct P2P is not supported in this browser.");
     const pkt = await decodePacket(rawCode);
@@ -410,7 +422,7 @@
 
   function sendTo(slotId, msg) {
     const p = _peers.get(slotId);
-    if (p && p.dc && p.dc.readyState === "open") {
+    if (p && !p.disposed && p.dc && p.dc.readyState === "open") {
       try {
         p.dc.send(JSON.stringify(msg));
         trace(slotId, `TX {type:"${msg.type}"}`);
@@ -420,11 +432,12 @@
     return false;
   }
 
-  function broadcast(msg) {
+  function broadcast(msg, excludeSlotId) {
     const raw = JSON.stringify(msg);
     let sent = 0;
     _peers.forEach((p, sid) => {
-      if (p.dc && p.dc.readyState === "open") {
+      if (excludeSlotId && sid === excludeSlotId) return;
+      if (!p.disposed && p.dc && p.dc.readyState === "open") {
         try { p.dc.send(raw); sent++; trace(sid, `TX {type:"${msg.type}"}`); } catch (_) {}
       }
     });
@@ -433,18 +446,34 @@
 
   function getConnectedCount() {
     let n = 0;
-    _peers.forEach((p) => { if (p.dc && p.dc.readyState === "open") n++; });
+    _peers.forEach((p) => { if (!p.disposed && p.dc && p.dc.readyState === "open") n++; });
     return n;
   }
 
   function getRole() { return _role; }
 
+  function removePeer(slotId) {
+    const p = _peers.get(slotId);
+    if (!p) return;
+    p.disposed = true;
+    clearConnectTimer(p);
+    try {
+      if (p.dc) {
+        p.dc.onopen = null; p.dc.onclose = null; p.dc.onerror = null; p.dc.onmessage = null;
+        p.dc.close();
+      }
+    } catch (_) {}
+    try {
+      p.pc.oniceconnectionstatechange = null;
+      p.pc.onconnectionstatechange = null;
+      p.pc.ondatachannel = null;
+      p.pc.close();
+    } catch (_) {}
+    _peers.delete(slotId);
+  }
+
   function closeAll() {
-    _peers.forEach((p) => {
-      clearConnectTimer(p);
-      try { if (p.dc) p.dc.close(); } catch (_) {}
-      try { if (p.pc) p.pc.close(); } catch (_) {}
-    });
+    Array.from(_peers.keys()).forEach((k) => removePeer(k));
     _peers.clear();
     _role = "";
   }

@@ -735,11 +735,9 @@
     if (backBtn) backBtn.onclick = () => {
       if (isQuiz) return openLeaveQuizModal();
       if (S.screen === "friends" && S.battle.stage !== "setup") {
-        stopTimers();
-        resetP2pSession();
-        S.battle.stage = "setup";
-        save();
-        render();
+        const isP2p = S.battle.transport !== "firebase" && S.battle.transport !== "code";
+        if (isP2p && _p2pRole === "host" && P2P) P2P.broadcast({ type: "end" });
+        endFriendlyQuiz(isP2p ? "P2P connection ended." : "Left quiz room.");
         return;
       }
       go(S.prevScreen && S.prevScreen !== S.screen && S.prevScreen !== "quiz" ? S.prevScreen : "home");
@@ -2901,13 +2899,16 @@
     };
   }
 
-  /* ===================== SCREEN 7: FRIENDLY QUIZ (DIRECT P2P + FIREBASE LIVE + OFFLINE CODE) ===================== */
+  /* ===================== SCREEN 7: FRIENDLY QUIZ (AUTO P2P + FIREBASE LIVE + OFFLINE CODE) ===================== */
   let _p2pInvites = []; // Host only: [{ slotId, code, replyInput, status, peerName, reason }]
-  let _p2pGuestReply = ""; // Guest only: PWA1... reply code to send back to Host
+  let _p2pGuestReply = ""; // Guest only: PWA1... reply code (manual mode)
   let _p2pRole = ""; // "host" | "guest" | ""
   let _p2pConnected = 0;
+  let _p2pAutoSignal = false; // true when using 6-char Firebase signaling for zero copy-paste P2P
   let _p2pTraceLog = [];
   let _fbRoomErr = "";
+  let _friendsRenderTimer = null;
+  let _handledSignals = new Set(); // prevent duplicate offer/answer processing
 
   function addP2pTrace(msg) {
     const ts = new Date().toLocaleTimeString([], { hour12: false });
@@ -2917,44 +2918,89 @@
     if (el) el.textContent = _p2pTraceLog.join("\n");
   }
 
+  function scheduleFriendsRender() {
+    if (S.screen !== "friends") return;
+    if (_friendsRenderTimer) return;
+    _friendsRenderTimer = setTimeout(() => {
+      _friendsRenderTimer = null;
+      if (S.screen === "friends") render();
+    }, 80);
+  }
+
   function resetP2pSession() {
+    if (_friendsRenderTimer) { clearTimeout(_friendsRenderTimer); _friendsRenderTimer = null; }
     if (P2P) P2P.closeAll();
     if (FB && typeof FB.clearRoomListeners === "function") FB.clearRoomListeners();
     _p2pInvites = [];
     _p2pGuestReply = "";
     _p2pRole = "";
     _p2pConnected = 0;
+    _p2pAutoSignal = false;
     _fbRoomErr = "";
+    _handledSignals = new Set();
+  }
+
+  function endFriendlyQuiz(msg) {
+    stopTimers();
+    const b = S.battle;
+    // Best-effort cleanup of ephemeral P2P signal doc when leaving
+    if (_p2pAutoSignal && FB && FB.isConfigured() && b.roomCode && S.user.uid) {
+      FB.deleteAutoP2pSignal(b.roomCode, S.user.uid).catch(() => {});
+    }
+    resetP2pSession();
+    b.stage = "setup";
+    b.players = [];
+    b.picks = {};
+    b.qIds = [];
+    save();
+    render();
+    toast(msg || "Quiz session ended.");
   }
 
   function mergeBattlePlayer(incoming) {
-    if (!incoming || !incoming.id) return;
+    if (!incoming || !incoming.id) return false;
     const b = S.battle;
+    // Drop placeholder "host_wait" entry once real Host player arrives
+    const hadPlaceholder = b.players.some((p) => p.id === "host_wait");
+    if (hadPlaceholder && incoming.id !== "host_wait") {
+      b.players = b.players.filter((p) => p.id !== "host_wait");
+    }
     const myIds = new Set([S.user.uid, S.user.deviceId, "me"].filter(Boolean));
     const isMe = myIds.has(incoming.id);
     const existing = b.players.find((p) => p.id === incoming.id);
     if (existing) {
+      const nextScore = typeof incoming.score === "number" ? incoming.score : existing.score;
+      const nextCorrect = typeof incoming.correct === "number" ? incoming.correct : existing.correct;
+      const nextTime = typeof incoming.timeSec === "number" ? incoming.timeSec : existing.timeSec;
+      const nextAns = typeof incoming.answered === "number" ? incoming.answered : existing.answered;
+      const nextName = incoming.name || existing.name;
+      const nextLang = incoming.lang || existing.lang;
+      const changed =
+        hadPlaceholder ||
+        existing.score !== nextScore ||
+        existing.correct !== nextCorrect ||
+        existing.timeSec !== nextTime ||
+        existing.answered !== nextAns ||
+        existing.name !== nextName ||
+        existing.lang !== nextLang;
+      if (!changed) return false;
       Object.assign(existing, {
-        name: incoming.name || existing.name,
-        lang: incoming.lang || existing.lang,
-        score: typeof incoming.score === "number" ? incoming.score : existing.score,
-        correct: typeof incoming.correct === "number" ? incoming.correct : existing.correct,
-        timeSec: typeof incoming.timeSec === "number" ? incoming.timeSec : existing.timeSec,
-        answered: typeof incoming.answered === "number" ? incoming.answered : existing.answered,
-        isMe: existing.isMe || isMe
+        name: nextName, lang: nextLang, score: nextScore, correct: nextCorrect,
+        timeSec: nextTime, answered: nextAns, isMe: existing.isMe || isMe
       });
-    } else {
-      b.players.push({
-        id: incoming.id,
-        name: incoming.name || "Friend",
-        lang: incoming.lang || "EN",
-        score: incoming.score || 0,
-        correct: incoming.correct || 0,
-        timeSec: incoming.timeSec || 0,
-        answered: incoming.answered || 0,
-        isMe
-      });
+      return true;
     }
+    b.players.push({
+      id: incoming.id,
+      name: incoming.name || "Friend",
+      lang: incoming.lang || "EN",
+      score: incoming.score || 0,
+      correct: incoming.correct || 0,
+      timeSec: incoming.timeSec || 0,
+      answered: incoming.answered || 0,
+      isMe
+    });
+    return true;
   }
 
   function wireP2pHandlers() {
@@ -2974,12 +3020,16 @@
         }
         if (state === "connected") {
           const b = S.battle;
-          const myId = S.user.deviceId || S.user.uid || "me";
+          const myId = S.user.uid || S.user.deviceId || "me";
           const me = b.players.find((p) => p.isMe) || { id: myId, name: S.user.name || "Player", lang: S.lang.toUpperCase(), score: 0, correct: 0, timeSec: 0, answered: 0 };
+          // Clean up temporary auto-signaling doc once direct WebRTC DataChannel is open
+          if (_p2pAutoSignal && FB && FB.isConfigured() && b.roomCode) {
+            const targetId = _p2pRole === "host" ? slotId : S.user.uid;
+            if (targetId) FB.deleteAutoP2pSignal(b.roomCode, targetId).catch(() => {});
+          }
           // Direct handshake: send hello directly to connected phone
           P2P.sendTo(slotId, { type: "hello", player: { id: me.id, name: me.name.replace(/\s*\(You\)$/i, ""), lang: me.lang, score: me.score, correct: me.correct, timeSec: me.timeSec, answered: me.answered } });
           if (_p2pRole === "host") {
-            // Push actual bilingual questions + current roster directly phone-to-phone (no Firebase!)
             const packedQs = b.qIds.map((id) => getQ(id)).filter(Boolean).map((q) => P2P.compactQuestion(q)).filter(Boolean);
             P2P.sendTo(slotId, {
               type: "sync",
@@ -2991,19 +3041,19 @@
               P2P.sendTo(slotId, { type: "start", idx: b.idx });
             }
           }
-          toast(_p2pRole === "host" ? `${(info && info.peerName) || "Friend"} connected directly!` : "Connected to Host phone!");
+          toast(_p2pRole === "host" ? `${(info && info.peerName) || "Friend"} connected!` : "Connected directly to Host!");
         }
-        if (S.screen === "friends") render();
+        scheduleFriendsRender();
       },
       onMessage: (slotId, msg) => {
         if (!msg || !msg.type) return;
         const b = S.battle;
         if (msg.type === "hello" && msg.player) {
-          mergeBattlePlayer(msg.player);
-          if (_p2pRole === "host") {
-            P2P.broadcast({ type: "players", players: b.players.map((p) => ({ id: p.id, name: p.name.replace(/\s*\(You\)$/i, ""), lang: p.lang, score: p.score, correct: p.correct, timeSec: p.timeSec, answered: p.answered })) });
+          const changed = mergeBattlePlayer(msg.player);
+          if (_p2pRole === "host" && changed) {
+            P2P.broadcast({ type: "players", players: b.players.map((p) => ({ id: p.id, name: p.name.replace(/\s*\(You\)$/i, ""), lang: p.lang, score: p.score, correct: p.correct, timeSec: p.timeSec, answered: p.answered })) }, slotId);
           }
-          if (S.screen === "friends") render();
+          if (changed) scheduleFriendsRender();
         } else if (msg.type === "sync") {
           if (msg.meta) {
             b.roomCode = msg.meta.roomCode || b.roomCode;
@@ -3022,22 +3072,32 @@
             msg.players.forEach(mergeBattlePlayer);
           }
           save();
-          if (S.screen === "friends") render();
+          scheduleFriendsRender();
         } else if (msg.type === "players" && Array.isArray(msg.players)) {
-          msg.players.forEach(mergeBattlePlayer);
-          save();
-          if (S.screen === "friends") render();
-        } else if (msg.type === "start") {
-          startBattlePlay();
-          toast("Quiz started!");
-        } else if (msg.type === "score" && msg.player) {
-          mergeBattlePlayer(msg.player);
-          // Host relays updated score directly to all other connected friends
-          if (_p2pRole === "host") {
-            P2P.broadcast({ type: "score", player: msg.player });
+          let anyChanged = false;
+          msg.players.forEach((p) => { if (mergeBattlePlayer(p)) anyChanged = true; });
+          if (anyChanged) {
+            save();
+            scheduleFriendsRender();
           }
-          save();
-          if (S.screen === "friends" && (b.stage === "play" || b.stage === "podium")) render();
+        } else if (msg.type === "start") {
+          if (b.stage !== "play") {
+            startBattlePlay();
+            toast("Quiz started!");
+          }
+        } else if (msg.type === "score" && msg.player) {
+          const changed = mergeBattlePlayer(msg.player);
+          // Exclude sender slot so score packets NEVER echo back in a loop!
+          if (_p2pRole === "host" && changed) {
+            P2P.broadcast({ type: "score", player: msg.player }, slotId);
+          }
+          if (changed) {
+            save();
+            if (b.stage === "play" || b.stage === "podium") scheduleFriendsRender();
+          }
+        } else if (msg.type === "end") {
+          toast("Host ended the P2P session.");
+          endFriendlyQuiz("Host ended the P2P session.");
         }
       }
     });
@@ -3091,21 +3151,33 @@
 
         <div class="card col">
           <div class="row-between">
-            <h2 class="t-h2">${isCodeMode ? "Join with Challenge Code" : isFbMode ? "Join Firebase Room" : "Join Friend's Phone"}</h2>
-            <span class="badge ${isFbMode ? "badge-pri" : "badge-ok"}">${isFbMode ? "Cloud Sync" : "No Firebase"}</span>
+            <h2 class="t-h2">${isCodeMode ? "Join with Challenge Code" : isFbMode ? "Join Firebase Room" : "Join Friend (Auto P2P)"}</h2>
+            <span class="badge ${isFbMode ? "badge-pri" : "badge-ok"}">${isFbMode ? "Cloud Sync" : "Direct P2P"}</span>
           </div>
           <p class="t-xs">${isCodeMode
             ? "Paste a PW2... (includes exact questions) or PW1|... code sent via WhatsApp / Bluetooth."
             : isFbMode
-              ? "Enter a 6-character room code (e.g. PW4829) — works across any phone & mobile network with exact EN+HI questions!"
-              : "Paste the PWO1... Invite Code from the Host phone."}</p>
+              ? "Enter a 6-character room code (e.g. PW4829) — works across any phone & mobile network!"
+              : "Just enter your friend's 6-character code (e.g. <strong>PW4829</strong>) — connects phone-to-phone automatically, zero copy-paste!"}</p>
           <div class="field">
-            ${isFbMode
-              ? `<input id="btJoinInp" class="input mono" value="${esc(b.joinInput)}" placeholder="Enter 6-char code e.g. PW4829" maxlength="16" />`
-              : `<textarea id="btJoinInp" class="textarea mono" rows="2" placeholder="${isCodeMode ? "Paste PW2z.... or PW1|..." : "Paste PWO1z.... invite code"}">${esc(b.joinInput)}</textarea>`}
+            ${isCodeMode
+              ? `<textarea id="btJoinInp" class="textarea mono" rows="2" placeholder="Paste PW2z.... or PW1|...">${esc(b.joinInput)}</textarea>`
+              : `<input id="btJoinInp" class="input mono" value="${esc(b.joinInput)}" placeholder="${isFbMode ? "Enter 6-char code e.g. PW4829" : "Enter 6-char code e.g. PW4829"}" />`}
           </div>
           <div id="btJoinProgWrap" class="hidden"></div>
-          <button type="button" class="btn btn-primary btn-full" id="btJoinBtn">${isCodeMode ? "Load Challenge & Play →" : isFbMode ? "Join Room →" : "Generate Reply Code →"}</button>
+          <button type="button" class="btn btn-primary btn-full" id="btJoinBtn">${isCodeMode ? "Load Challenge & Play →" : isFbMode ? "Join Room →" : "Connect Directly →"}</button>
+          ${isP2pMode ? `
+            <details class="t-xs" style="margin-top:4px">
+              <summary style="cursor:pointer;color:var(--muted);font-weight:600">Manual Offline P2P (no internet)</summary>
+              <div class="col-sm mt-1">
+                <p class="t-xs">If neither phone has internet, paste a <span class="mono">PWO1z...</span> invite code below:</p>
+                <div class="row gap-2">
+                  <input id="btManualInvInp" class="input mono flex-1" placeholder="Paste PWO1z.... invite" />
+                  <button type="button" class="btn btn-sm" id="btManualInvBtn">Reply</button>
+                </div>
+              </div>
+            </details>
+          ` : ""}
         </div>
 
         ${allQs.length ? `
@@ -3300,10 +3372,69 @@
         return;
       }
 
-      // 4) Firebase Live Room (6-character room code — syncs exact EN+HI questions via questionsPacked!)
+      // 4) Auto Direct P2P (6-char room code — zero copy-paste! Firebase only swaps Offer/Answer, NO questions!)
+      if (b.transport === "p2p" && /^[A-Za-z0-9]{4,16}$/.test(raw) && FB && FB.isConfigured() && S.user.uid) {
+        const roomCode = raw.toUpperCase();
+        joinBtn.disabled = true;
+        setProgressBar(progBox, 20, `Connecting to ${roomCode}...`, { indeterminate: true });
+        try {
+          resetP2pSession();
+          wireP2pHandlers();
+          _p2pRole = "guest";
+          _p2pAutoSignal = true;
+          const myId = S.user.uid;
+          const meP = { id: myId, name: S.user.name || "Friend", lang: S.lang.toUpperCase(), score: 0, correct: 0, timeSec: 0, answered: 0, isMe: true };
+          const { room } = await FB.requestAutoP2pJoin(roomCode, meP);
+          b.roomCode = roomCode;
+          b.mode = room.mode || b.mode;
+          b.scope = room.scope || b.scope;
+          b.count = room.count || b.count;
+          b.timerSec = room.timerSec != null ? room.timerSec : b.timerSec;
+          b.maxPlayers = room.maxPlayers || b.maxPlayers;
+          b.seed = room.seed || roomCode;
+          b.joinInput = "";
+          b.qIds = [];
+          b.players = [Object.assign({}, meP, { name: meP.name + " (You)" })];
+          addP2pTrace(`Auto P2P join requested for ${roomCode}`);
+
+          // Wait automatically for Host's WebRTC offer, generate answer, and post it back!
+          FB.subscribeMyAutoP2pSignal(
+            roomCode,
+            myId,
+            async (sig) => {
+              if (!sig || !sig.offer || _handledSignals.has("offer:" + sig.offer.slice(-16))) return;
+              _handledSignals.add("offer:" + sig.offer.slice(-16));
+              addP2pTrace(`Received Host offer automatically — creating answer...`);
+              try {
+                const res = await P2P.acceptHostInvite(sig.offer, meP, null);
+                await FB.postSignalAnswer(roomCode, myId, res.replyCode);
+                addP2pTrace(`Sent answer automatically — linking directly...`);
+              } catch (err) {
+                addP2pTrace(`Auto P2P answer error: ${(err && err.message) || err}`);
+                toast((err && err.message) || "Auto P2P handshake failed.");
+              }
+            },
+            (err) => {
+              _fbRoomErr = (err && err.message) || "Signaling error";
+              addP2pTrace(`Signal error: ${_fbRoomErr}`);
+              scheduleFriendsRender();
+            }
+          );
+
+          b.stage = "lobby";
+          save(); render();
+          toast(`Linking directly to ${roomCode}...`);
+        } catch (err) {
+          setProgressBar(progBox, 100, (err && err.message) || "Could not join P2P room.", { state: "err" });
+          joinBtn.disabled = false;
+        }
+        return;
+      }
+
+      // 5) Firebase Live Room (6-character room code — syncs exact EN+HI questions via questionsPacked!)
       if (b.transport === "firebase" || /^[A-Za-z0-9]{4,16}$/.test(raw)) {
         if (!FB || !FB.isConfigured()) {
-          setProgressBar(progBox, 100, "Firebase is not configured. Use Direct P2P or Offline Code.", { state: "err" });
+          setProgressBar(progBox, 100, "Firebase is not configured. Use Manual Offline P2P or Offline Code.", { state: "err" });
           return;
         }
         if (!S.user.uid) {
@@ -3358,12 +3489,12 @@
             },
             (list) => {
               S.battle.players = list.map((p) => Object.assign({}, p, { isMe: p.id === myId }));
-              if (S.screen === "friends" && (S.battle.stage === "lobby" || S.battle.stage === "play" || S.battle.stage === "podium")) render();
+              if (S.screen === "friends" && (S.battle.stage === "lobby" || S.battle.stage === "play" || S.battle.stage === "podium")) scheduleFriendsRender();
             },
             (err) => {
               _fbRoomErr = (err && err.message) || "Firestore listener error";
               toast("Room sync error: " + _fbRoomErr);
-              if (S.screen === "friends") render();
+              scheduleFriendsRender();
             }
           );
 
@@ -3378,7 +3509,15 @@
         return;
       }
 
-      setProgressBar(progBox, 100, "Paste a PWO1... invite, 6-char Firebase room code, or PW2... challenge code.", { state: "err" });
+      setProgressBar(progBox, 100, "Enter a 6-char room code (e.g. PW4829), PWO1... invite, or PW2... code.", { state: "err" });
+    };
+
+    const manualBtn = el.querySelector("#btManualInvBtn");
+    if (manualBtn) manualBtn.onclick = () => {
+      const mVal = (el.querySelector("#btManualInvInp") || {}).value || "";
+      if (!mVal.trim()) { toast("Paste a PWO1z... invite code first."); return; }
+      el.querySelector("#btJoinInp").value = mVal.trim();
+      el.querySelector("#btJoinBtn").click();
     };
 
     const createBtn = el.querySelector("#btCreateBtn");
@@ -3390,14 +3529,93 @@
       b.hostName = S.user.name || "Host";
       b.qIds = ensureBattleQuestions();
       const isFb = b.transport === "firebase";
-      const myId = isFb ? (S.user.uid || "") : (S.user.deviceId || S.user.uid || "me");
+      const myId = (isFb || (b.transport === "p2p" && S.user.uid)) ? (S.user.uid || "") : (S.user.deviceId || S.user.uid || "me");
       const mePlayer = { id: myId, name: (S.user.name || "Host") + " (You)", lang: S.lang.toUpperCase(), score: 0, correct: 0, timeSec: 0, answered: 0, isMe: true };
       b.players = [mePlayer];
 
       if (b.transport === "p2p") {
         _p2pRole = "host";
         wireP2pHandlers();
-        addP2pTrace(`Host lobby ${code} ready (STUN: ${b.useStun ? "ON" : "OFF"})`);
+        const cProg = el.querySelector("#btCreateProgWrap");
+        // Use 1-code zero copy-paste auto-signaling when Firebase Auth is available (NO questions stored in Firebase!)
+        if (FB && FB.isConfigured() && S.user.uid) {
+          createBtn.disabled = true;
+          setProgressBar(cProg, 35, `Creating Auto P2P code ${code}...`, { indeterminate: true });
+          try {
+            await FB.createQuizRoom(
+              code,
+              {
+                mode: b.mode,
+                scope: b.scope,
+                count: b.qIds.length,
+                timerSec: b.timerSec,
+                maxPlayers: b.maxPlayers,
+                seed: b.seed,
+                qIds: ["p2p"], // No questions uploaded to Firebase in Direct P2P mode!
+                dataVersion: S.packVersion
+              },
+              mePlayer
+            );
+            _p2pAutoSignal = true;
+            addP2pTrace(`Auto P2P room ${code} ready — waiting for friend to enter code`);
+
+            FB.subscribeAutoP2pSignals(
+              code,
+              async (peerId, sig) => {
+                if (peerId === S.user.uid) return;
+                // Step 1: Friend wrote join request -> Host creates Offer automatically
+                if (!sig.offer && !_handledSignals.has("req:" + peerId)) {
+                  _handledSignals.add("req:" + peerId);
+                  addP2pTrace(`Friend "${sig.name || peerId}" entered code — auto-creating offer...`);
+                  try {
+                    const useStun = b.useStun !== false; // default ON in auto mode so any network works
+                    const res = await P2P.createHostInvite({
+                      slotId: peerId,
+                      peerId,
+                      peerName: sig.name || "Friend",
+                      hostName: S.user.name || "Host",
+                      roomCode: code,
+                      count: b.qIds.length,
+                      mode: b.mode,
+                      scope: b.scope,
+                      timerSec: b.timerSec,
+                      useStun
+                    }, null);
+                    _p2pInvites = _p2pInvites.filter((x) => x.slotId !== peerId);
+                    _p2pInvites.push({ slotId: peerId, code: res.code, replyInput: "", status: "awaiting_answer", peerName: sig.name || "Friend", reason: "" });
+                    await FB.postSignalOffer(code, peerId, res.code);
+                    addP2pTrace(`Auto-sent offer to ${sig.name || "Friend"}`);
+                    scheduleFriendsRender();
+                  } catch (err) {
+                    addP2pTrace(`Auto offer error: ${(err && err.message) || err}`);
+                  }
+                }
+                // Step 2: Friend posted Answer -> Host applies Answer automatically
+                if (sig.answer && !_handledSignals.has("ans:" + peerId)) {
+                  _handledSignals.add("ans:" + peerId);
+                  addP2pTrace(`Received answer from ${sig.name || "Friend"} — connecting directly...`);
+                  try {
+                    await P2P.acceptFriendReply(peerId, sig.answer);
+                  } catch (err) {
+                    addP2pTrace(`Auto answer error: ${(err && err.message) || err}`);
+                  }
+                }
+              },
+              (err) => {
+                _fbRoomErr = (err && err.message) || "Signaling error";
+                addP2pTrace(`Signal error: ${_fbRoomErr}`);
+                scheduleFriendsRender();
+              }
+            );
+            setProgressBar(cProg, 100, `Room ${code} ready!`, { state: "ok" });
+          } catch (err) {
+            _p2pAutoSignal = false;
+            addP2pTrace(`Auto P2P unavailable (${(err && err.message) || "error"}) — manual mode active`);
+            toast("Auto P2P unavailable — use Manual Offline P2P below.");
+          }
+        } else {
+          addP2pTrace(`Manual P2P lobby ${code} ready (STUN: ${b.useStun ? "ON" : "OFF"})`);
+        }
         b.stage = "lobby";
         save(); render();
       } else if (isFb) {
@@ -3440,12 +3658,12 @@
             () => {},
             (list) => {
               S.battle.players = list.map((p) => Object.assign({}, p, { isMe: p.id === myId }));
-              if (S.screen === "friends" && (S.battle.stage === "lobby" || S.battle.stage === "play" || S.battle.stage === "podium")) render();
+              if (S.screen === "friends" && (S.battle.stage === "lobby" || S.battle.stage === "play" || S.battle.stage === "podium")) scheduleFriendsRender();
             },
             (err) => {
               _fbRoomErr = (err && err.message) || "Firestore listener error";
               toast("Room sync error: " + _fbRoomErr);
-              if (S.screen === "friends") render();
+              scheduleFriendsRender();
             }
           );
           setProgressBar(cProg, 100, `Room ${code} created!`, { state: "ok" });
@@ -3468,18 +3686,78 @@
     const isFb = b.transport === "firebase";
     const isCode = b.transport === "code";
     const isP2p = !isFb && !isCode;
+    const isAutoP2p = isP2p && _p2pAutoSignal;
     const isGuest = (isP2p || isFb) && _p2pRole === "guest";
     const connectedCount = P2P ? P2P.getConnectedCount() : 0;
-    const fbShareMsg = `Join my Parikshawala Friendly Quiz!\nMode: ${b.mode} (${b.scope}) • ${b.qIds.length} Qs\nRoom Code: ${b.roomCode}`;
+    const shareMsg = `Join my Parikshawala Friendly Quiz!\nMode: ${b.mode} (${b.scope}) • ${b.qIds.length || b.count} Qs\nRoom Code: ${b.roomCode}`;
+
+    const manualHostHtml = `
+      <div class="col gap-2">
+        <div class="row-between">
+          <h3 class="t-h3">Manual Invite (No Internet)</h3>
+          <button type="button" class="btn btn-primary btn-sm" id="lbNewInvBtn">+ Invite Friend</button>
+        </div>
+        <p class="t-xs">${b.useStun
+          ? "<strong>STUN ON:</strong> Works across different mobile networks. Send Invite Code → paste friend's Reply Code → connected!"
+          : "<strong>Local mode:</strong> Both phones should be on the <strong>same Wi-Fi or Mobile Hotspot</strong> (zero Firebase)."}</p>
+        <div id="lbInvProgWrap" class="hidden"></div>
+        ${_p2pInvites.map((inv, idx) => `
+          <div class="card-muted col gap-2">
+            <div class="row-between">
+              <span class="t-sm t-bold">Friend #${idx + 1}${inv.peerName ? ` (${esc(inv.peerName)})` : ""}</span>
+              <span class="badge ${inv.status === "connected" ? "badge-ok" : inv.status === "error" || inv.status === "failed" ? "badge-err" : "badge-warn"}">${esc(inv.status === "connected" ? "Connected" : inv.status === "connecting" ? "Linking..." : inv.status === "failed" ? "Failed" : "Waiting reply")}</span>
+            </div>
+            ${inv.reason ? `<p class="t-xs t-err">${esc(inv.reason)}</p>` : ""}
+            ${inv.status !== "connected" ? `
+              <div class="row gap-2">
+                <button type="button" class="btn btn-sm flex-1" data-copy-inv="${idx}">Copy Invite</button>
+                <button type="button" class="btn btn-soft btn-sm flex-1" data-share-inv="${idx}">Share</button>
+              </div>
+              <div class="row gap-2">
+                <input class="input mono flex-1" data-reply-inp="${idx}" value="${esc(inv.replyInput || "")}" placeholder="Paste friend's PWA1... reply" />
+                <button type="button" class="btn btn-primary btn-sm" data-link-inv="${idx}">Connect</button>
+              </div>
+            ` : `<p class="t-xs t-ok">Questions synced directly to friend's phone!</p>`}
+          </div>
+        `).join("") || `<div class="card-muted t-center t-xs">Tap <strong>+ Invite Friend</strong> to generate a direct phone-to-phone code.</div>`}
+      </div>
+    `;
+
+    const manualGuestHtml = `
+      <div class="col gap-2">
+        <p class="t-xs">${connectedCount ? "Connected! Waiting for Host to tap Start Quiz..." : "Copy and send this PWA1... code back to the Host phone. Once Host connects, questions arrive automatically!"}</p>
+        ${!connectedCount && _p2pGuestReply ? `
+          <div class="code-box" style="max-height:92px;overflow:auto">${esc(_p2pGuestReply)}</div>
+          <div class="row gap-2">
+            <button type="button" class="btn btn-primary btn-sm flex-1" id="lbCopyReplyBtn">Copy Reply Code</button>
+            <button type="button" class="btn btn-soft btn-sm flex-1" id="lbShareReplyBtn">Share</button>
+          </div>
+        ` : connectedCount ? `<span class="badge badge-ok" style="align-self:flex-start">${b.qIds.length} exact questions received!</span>` : `<p class="t-xs t-muted">No manual reply code generated.</p>`}
+      </div>
+    `;
+
+    const statusText = connectedCount
+      ? `${connectedCount} phone${connectedCount > 1 ? "s" : ""} connected`
+      : isAutoP2p
+        ? (isGuest ? "Connecting directly to Host..." : "Waiting for friend to enter code...")
+        : (isGuest ? "Waiting for Host to paste reply..." : "Waiting for friend to connect...");
 
     el.innerHTML = `
       <div class="screen">
+        <div class="row-between">
+          <div class="row gap-1">
+            <span class="badge ${isP2p ? (connectedCount ? "badge-ok" : "badge-warn") : isFb ? "badge-pri" : ""}">${isAutoP2p ? "Auto P2P" : isP2p ? "Direct P2P" : isFb ? "Firebase Live" : "Offline Code"}</span>
+            <span class="badge mono">${esc(b.roomCode)}</span>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" id="lbTopEndBtn">${isP2p ? "End P2P" : "Leave"}</button>
+        </div>
+
         <div class="hero-card t-center">
-          <p class="hero-kicker">${isFb ? "Firebase Live Room" : isP2p ? `Direct P2P (${b.useStun ? "STUN" : "Local Wi-Fi"})` : "Offline Challenge Ready"}</p>
+          <p class="hero-kicker">${isFb ? "Firebase Live Room" : isAutoP2p ? "Auto Direct P2P • No Copy-Paste" : isP2p ? `Direct P2P (${b.useStun ? "STUN" : "Local Wi-Fi"})` : "Offline Challenge Ready"}</p>
           <p class="mono t-black" style="font-size:26px;letter-spacing:0.1em">${esc(b.roomCode)}</p>
           <p class="hero-sub">${esc(b.scope)} • ${b.qIds.length || b.count} Qs • ${b.timerSec ? b.timerSec + "s/Q" : "No Timer"}</p>
-          ${isP2p ? `<span class="badge ${connectedCount ? "badge-ok" : "badge-warn"}" style="margin-top:8px">${connectedCount ? `${connectedCount} phone${connectedCount > 1 ? "s" : ""} connected` : (isGuest ? "Waiting for Host to paste reply..." : "Waiting for friend to connect...")}</span>` : ""}
-          ${isFb ? `
+          ${isP2p ? `<span class="badge ${connectedCount ? "badge-ok" : "badge-warn"}" style="margin-top:8px">${esc(statusText)}</span>` : ""}
+          ${(isFb || isAutoP2p) ? `
             <div class="row gap-2 mt-2" style="justify-content:center">
               <button type="button" class="hero-btn" id="lbCopyFbBtn">Copy Room Code</button>
               <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18);border-color:rgba(255,255,255,0.3);color:#fff" id="lbShareFbBtn">Share Invite</button>
@@ -3487,51 +3765,35 @@
           ` : ""}
         </div>
 
-        ${isFb && _fbRoomErr ? `<div class="banner banner-err"><p class="t-xs">${esc(_fbRoomErr)}</p></div>` : ""}
+        ${(isFb || isAutoP2p) && _fbRoomErr ? `<div class="banner banner-err"><p class="t-xs">${esc(_fbRoomErr)}</p></div>` : ""}
 
-        ${isP2p && !isGuest ? `
-          <div class="card col">
-            <div class="row-between">
-              <h2 class="t-h2">Invite Friends Directly</h2>
-              <button type="button" class="btn btn-primary btn-sm" id="lbNewInvBtn">+ Invite Friend</button>
-            </div>
-            <p class="t-xs">${b.useStun
-              ? "<strong>STUN ON:</strong> Works across different mobile networks. Send Invite Code → paste friend's Reply Code → connected!"
-              : "<strong>Local mode:</strong> Both phones should be on the <strong>same Wi-Fi or Mobile Hotspot</strong> (zero Firebase)."}</p>
-            <div id="lbInvProgWrap" class="hidden"></div>
-            ${_p2pInvites.map((inv, idx) => `
-              <div class="card-muted col gap-2">
-                <div class="row-between">
-                  <span class="t-sm t-bold">Friend #${idx + 1}${inv.peerName ? ` (${esc(inv.peerName)})` : ""}</span>
-                  <span class="badge ${inv.status === "connected" ? "badge-ok" : inv.status === "error" || inv.status === "failed" ? "badge-err" : "badge-warn"}">${esc(inv.status === "connected" ? "Connected" : inv.status === "connecting" ? "Linking..." : inv.status === "failed" ? "Failed" : "Waiting reply")}</span>
-                </div>
-                ${inv.reason ? `<p class="t-xs t-err">${esc(inv.reason)}</p>` : ""}
-                ${inv.status !== "connected" ? `
-                  <div class="row gap-2">
-                    <button type="button" class="btn btn-sm flex-1" data-copy-inv="${idx}">Copy Invite</button>
-                    <button type="button" class="btn btn-soft btn-sm flex-1" data-share-inv="${idx}">Share</button>
-                  </div>
-                  <div class="row gap-2">
-                    <input class="input mono flex-1" data-reply-inp="${idx}" value="${esc(inv.replyInput || "")}" placeholder="Paste friend's PWA1... reply" />
-                    <button type="button" class="btn btn-primary btn-sm" data-link-inv="${idx}">Connect</button>
-                  </div>
-                ` : `<p class="t-xs t-ok">Questions synced directly to friend's phone!</p>`}
+        ${isAutoP2p ? `
+          <div class="card col gap-2">
+            <h2 class="t-h2">${isGuest ? (connectedCount ? "Connected Directly!" : "Auto-Connecting...") : "Zero Copy-Paste P2P"}</h2>
+            <p class="t-xs">${isGuest
+              ? (connectedCount
+                ? `Received <strong>${b.qIds.length} exact questions</strong> directly phone-to-phone. Waiting for Host to tap <strong>Start Quiz</strong>...`
+                : `Linking directly to room <strong>${esc(b.roomCode)}</strong>. Keep this screen open — no copy-paste needed!`)
+              : `Ask friends to open <strong>Friendly Quiz</strong> and enter <strong>${esc(b.roomCode)}</strong>. Phones connect directly — questions never go to Firebase.`}</p>
+            <details class="t-xs" style="margin-top:4px">
+              <summary style="cursor:pointer;font-weight:700;color:var(--text-muted)">Manual Offline P2P (no internet fallback)</summary>
+              <div style="margin-top:10px">
+                ${isGuest ? manualGuestHtml : manualHostHtml}
               </div>
-            `).join("") || `<div class="card-muted t-center t-xs">Tap <strong>+ Invite Friend</strong> to generate a direct phone-to-phone code.</div>`}
+            </details>
           </div>
         ` : ""}
 
-        ${isP2p && isGuest ? `
+        ${isP2p && !isAutoP2p && !isGuest ? `
+          <div class="card col">
+            ${manualHostHtml}
+          </div>
+        ` : ""}
+
+        ${isP2p && !isAutoP2p && isGuest ? `
           <div class="card col">
             <h2 class="t-h2">Send Reply Code to Host</h2>
-            <p class="t-xs">${connectedCount ? "Connected! Waiting for Host to tap Start Quiz..." : "Copy and send this PWA1... code back to the Host phone. Once Host connects, questions arrive automatically!"}</p>
-            ${!connectedCount ? `
-              <div class="code-box" style="max-height:92px;overflow:auto">${esc(_p2pGuestReply)}</div>
-              <div class="row gap-2">
-                <button type="button" class="btn btn-primary btn-sm flex-1" id="lbCopyReplyBtn">Copy Reply Code</button>
-                <button type="button" class="btn btn-soft btn-sm flex-1" id="lbShareReplyBtn">Share</button>
-              </div>
-            ` : `<span class="badge badge-ok" style="align-self:flex-start">${b.qIds.length} exact questions received!</span>`}
+            ${manualGuestHtml}
           </div>
         ` : ""}
 
@@ -3550,7 +3812,7 @@
         <div class="card col">
           <div class="row-between">
             <h2 class="t-h2">Players (${b.players.length}/${b.maxPlayers})</h2>
-            ${isFb ? `<span class="badge badge-ok">Live Sync</span>` : ""}
+            ${isFb ? `<span class="badge badge-ok">Live Sync</span>` : isP2p && connectedCount ? `<span class="badge badge-ok">P2P Live</span>` : ""}
           </div>
           <div class="col">
             ${b.players.map((p) => `
@@ -3568,7 +3830,18 @@
           </div>
         </div>
 
-        ${isP2p ? `
+        ${isP2p ? (isAutoP2p ? `
+          <div class="card col-sm">
+            <details class="t-xs">
+              <summary style="cursor:pointer;font-weight:700;color:var(--text-muted)">P2P Connection Trace Log</summary>
+              <div class="row-between" style="margin:6px 0 4px">
+                <span class="t-xs t-muted">Latest events</span>
+                <button type="button" class="btn btn-sm" id="clearP2pLogBtn" style="padding:3px 8px;font-size:11px">Clear</button>
+              </div>
+              <pre id="p2pTraceBox" class="mono t-xs" style="max-height:110px;overflow:auto;white-space:pre-wrap;margin:0;padding:8px;border-radius:8px;background:var(--surface-2)">${esc(_p2pTraceLog.join("\n") || "Waiting for P2P activity...")}</pre>
+            </details>
+          </div>
+        ` : `
           <div class="card col-sm">
             <div class="row-between">
               <span class="t-xs t-bold">P2P Connection Trace Log</span>
@@ -3576,10 +3849,10 @@
             </div>
             <pre id="p2pTraceBox" class="mono t-xs" style="max-height:110px;overflow:auto;white-space:pre-wrap;margin:0;padding:8px;border-radius:8px;background:var(--surface-2)">${esc(_p2pTraceLog.join("\n") || "Waiting for P2P activity...")}</pre>
           </div>
-        ` : ""}
+        `) : ""}
 
         <div class="row gap-2">
-          <button type="button" class="btn flex-1" id="lbLeaveBtn">Leave</button>
+          <button type="button" class="btn btn-danger flex-1" id="lbLeaveBtn">${isP2p ? "End P2P" : "Leave"}</button>
           ${!isGuest
             ? `<button type="button" class="btn btn-primary btn-lg flex-1" id="lbStartBtn">Start Quiz →</button>`
             : `<button type="button" class="btn btn-soft flex-1" disabled>${b.qIds.length ? "Waiting Host Start..." : "Waiting Sync..."}</button>`}
@@ -3587,10 +3860,18 @@
       </div>
     `;
 
+    const doEnd = () => {
+      if (isP2p && _p2pRole === "host" && P2P) P2P.broadcast({ type: "end" });
+      endFriendlyQuiz(isP2p ? "P2P connection ended." : "Left quiz room.");
+    };
+    const topEnd = el.querySelector("#lbTopEndBtn");
+    if (topEnd) topEnd.onclick = doEnd;
+    el.querySelector("#lbLeaveBtn").onclick = doEnd;
+
     const cpFb = el.querySelector("#lbCopyFbBtn");
     if (cpFb) cpFb.onclick = () => copyText(b.roomCode, "Room code copied!");
     const shFb = el.querySelector("#lbShareFbBtn");
-    if (shFb) shFb.onclick = () => { if (!FB || !FB.shareText(fbShareMsg, "Parikshawala Friendly Quiz")) copyText(fbShareMsg, "Room invite copied!"); };
+    if (shFb) shFb.onclick = () => { if (!FB || !FB.shareText(shareMsg, "Parikshawala Friendly Quiz")) copyText(shareMsg, "Room invite copied!"); };
     const clrLog = el.querySelector("#clearP2pLogBtn");
     if (clrLog) clrLog.onclick = () => { _p2pTraceLog = []; const bx = el.querySelector("#p2pTraceBox"); if (bx) bx.textContent = "Cleared."; };
 
@@ -3662,7 +3943,6 @@
     const invBtn = el.querySelector("#lbInviteBtn");
     if (invBtn) invBtn.onclick = () => { if (!FB || !FB.shareText(b.challengeCode || "", "Parikshawala Offline Challenge")) copyText(b.challengeCode || "", "Challenge code copied!"); };
 
-    el.querySelector("#lbLeaveBtn").onclick = () => { resetP2pSession(); b.stage = "setup"; save(); render(); };
     const startBtn = el.querySelector("#lbStartBtn");
     if (startBtn) startBtn.onclick = () => {
       if (isP2p && P2P) {
@@ -3689,7 +3969,11 @@
   }
 
   function renderBattlePlay(el) {
+    // Always clear previous interval so live re-renders NEVER stack timers
+    if (battleTimer) { clearInterval(battleTimer); battleTimer = null; }
     const b = S.battle;
+    const isP2p = b.transport === "p2p";
+    const isFb = b.transport === "firebase";
     const qObj = getQ(b.qIds[b.idx]);
     if (!qObj) { b.stage = "podium"; render(); return; }
     const q = qView(qObj);
@@ -3699,6 +3983,14 @@
 
     el.innerHTML = `
       <div class="screen">
+        <div class="row-between">
+          <div class="row gap-1">
+            <span class="badge ${isP2p ? "badge-ok" : isFb ? "badge-pri" : ""}">${isP2p ? "Direct P2P" : isFb ? "Firebase Live" : "Offline Code"}</span>
+            <span class="badge mono">${esc(b.roomCode)}</span>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" id="btEndTopBtn">${isP2p ? "End P2P" : "Leave"}</button>
+        </div>
+
         <div class="lb-strip">
           ${sorted.map((p, i) => `
             <div class="lb-pill ${p.isMe ? "me" : ""}">
@@ -3738,7 +4030,7 @@
         </div>
 
         <div class="row gap-2">
-          <button type="button" class="btn" id="btQuitBtn">Exit</button>
+          <button type="button" class="btn btn-danger" id="btQuitBtn">${isP2p ? "End P2P" : "Exit"}</button>
           <button type="button" class="btn btn-primary flex-1" id="btNextBtn" ${!pick ? "disabled" : ""}>
             ${b.idx < b.qIds.length - 1 ? "Next Question →" : "Finish & See Podium →"}
           </button>
@@ -3762,10 +4054,16 @@
       }, 1000);
     }
 
+    const doEnd = () => {
+      if (isP2p && _p2pRole === "host" && P2P) P2P.broadcast({ type: "end" });
+      endFriendlyQuiz(isP2p ? "P2P connection ended." : "Left quiz room.");
+    };
+    el.querySelector("#btEndTopBtn").onclick = doEnd;
+    el.querySelector("#btQuitBtn").onclick = doEnd;
+
     el.querySelectorAll("[data-bpick]").forEach((btn) => {
       btn.onclick = () => recordBattlePick(btn.dataset.bpick, q);
     });
-    el.querySelector("#btQuitBtn").onclick = () => { stopTimers(); resetP2pSession(); b.stage = "setup"; save(); render(); };
     el.querySelector("#btNextBtn").onclick = async () => {
       if (b.idx < b.qIds.length - 1) {
         b.idx++;
@@ -3828,6 +4126,7 @@
 
   function renderBattlePodium(el) {
     const b = S.battle;
+    const isP2p = b.transport === "p2p";
     const ranked = b.players.slice().sort((a, c) => c.score - a.score || a.timeSec - c.timeSec);
     const top = [ranked[1] || null, ranked[0] || null, ranked[2] || null];
     const me = b.players.find((p) => p.isMe) || ranked[0];
@@ -3836,10 +4135,15 @@
 
     el.innerHTML = `
       <div class="screen">
+        <div class="row-between">
+          <span class="badge ${isP2p ? "badge-ok" : b.transport === "firebase" ? "badge-pri" : ""}">${b.transport === "firebase" ? `Firebase Live • ${esc(b.roomCode)}` : isP2p ? `Direct P2P • ${esc(b.roomCode)}` : "Offline Code"}</span>
+          <button type="button" class="btn btn-danger btn-sm" id="podEndTopBtn">${isP2p ? "End P2P" : "Leave"}</button>
+        </div>
+
         <div class="card-lg col gap-3">
           <div class="t-center">
             <h1 class="t-h1">Friendly Quiz Standings</h1>
-            <p class="t-xs">${b.transport === "firebase" ? `Firebase Live • ${esc(b.roomCode)}` : b.transport === "p2p" ? "Direct P2P" : "Offline Code"} • ${esc(b.scope)} • ${b.qIds.length} Qs</p>
+            <p class="t-xs">${b.transport === "firebase" ? `Firebase Live • ${esc(b.roomCode)}` : isP2p ? "Direct P2P" : "Offline Code"} • ${esc(b.scope)} • ${b.qIds.length} Qs</p>
           </div>
 
           <div class="podium-wrap">
@@ -3912,7 +4216,13 @@
       });
       save(); render(); toast(`Added ${parsed.name}'s score to podium!`);
     };
-    el.querySelector("#btNewRoomBtn").onclick = () => { resetP2pSession(); b.stage = "setup"; save(); render(); };
+    const doPodEnd = () => {
+      if (isP2p && _p2pRole === "host" && P2P) P2P.broadcast({ type: "end" });
+      endFriendlyQuiz(isP2p ? "P2P connection ended." : "Left quiz room.");
+    };
+    const podEnd = el.querySelector("#podEndTopBtn");
+    if (podEnd) podEnd.onclick = doPodEnd;
+    el.querySelector("#btNewRoomBtn").onclick = doPodEnd;
     el.querySelector("#btRematchBtn").onclick = () => {
       if (b.transport === "p2p" && _p2pRole === "host" && P2P) P2P.broadcast({ type: "start" });
       else if (b.transport === "firebase" && _p2pRole === "host" && FB && FB.isConfigured()) FB.startQuizRoom(b.roomCode).catch(() => {});
@@ -3921,12 +4231,17 @@
   }
 
   /* Main Render */
+  let _lastViewKey = "";
   function render() {
     if (!isSessionValid()) S.screen = "login";
     applyThemeAndFont();
     renderChrome();
     const el = document.getElementById("appMain");
     if (!el) return;
+    const viewKey = `${S.screen}:${S.screen === "friends" ? S.battle.stage : ""}`;
+    const isSameView = viewKey === _lastViewKey;
+    const prevScroll = isSameView ? el.scrollTop : 0;
+    _lastViewKey = viewKey;
     if (S.screen === "login") renderLogin(el);
     else if (S.screen === "settings") renderSettings(el);
     else if (S.screen === "home") renderHome(el);
@@ -3938,6 +4253,11 @@
     else if (S.screen === "updates") renderUpdates(el);
     else if (S.screen === "friends") renderFriends(el);
     else renderHome(el);
+    if (isSameView) {
+      const scr = el.firstElementChild;
+      if (scr && scr.classList) scr.classList.add("no-anim");
+      el.scrollTop = prevScroll;
+    }
   }
 
 

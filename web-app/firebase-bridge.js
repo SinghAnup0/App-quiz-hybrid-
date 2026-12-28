@@ -381,6 +381,79 @@
     }
   }
 
+  /* ---- Ephemeral WebRTC Auto-Signaling (zero copy-paste; Offer/Answer only, NO questions in Firebase) ---- */
+  async function requestAutoP2pJoin(roomCode, myPlayer) {
+    const st = await init();
+    if (!st.ready) throw new Error("Firebase is not ready.");
+    const code = String(roomCode || "").trim().toUpperCase();
+    const roomRef = _db.collection("quiz_rooms").doc(code);
+    const snap = await roomRef.get();
+    if (!snap.exists) throw new Error(`Room ${code} not found. Check the 6-character code.`);
+    const sigRef = roomRef.collection("signals").doc(String(myPlayer.id));
+    await sigRef.set({
+      name: String(myPlayer.name || "Friend").slice(0, 80),
+      lang: myPlayer.lang === "HI" ? "HI" : "EN",
+      offer: "",
+      answer: "",
+      updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+    });
+    return { room: snap.data() || {} };
+  }
+
+  function subscribeAutoP2pSignals(roomCode, onSignal, onError) {
+    if (!_ready || !_db) return () => {};
+    const code = String(roomCode || "").trim().toUpperCase();
+    const unsub = _db.collection("quiz_rooms").doc(code).collection("signals").onSnapshot((qs) => {
+      qs.docChanges().forEach((chg) => {
+        if (chg.type === "added" || chg.type === "modified") {
+          if (typeof onSignal === "function") onSignal(chg.doc.id, chg.doc.data() || {});
+        }
+      });
+    }, (err) => {
+      if (typeof onError === "function") onError(err);
+    });
+    _roomUnsubs.push(unsub);
+    return unsub;
+  }
+
+  function subscribeMyAutoP2pSignal(roomCode, myId, onUpdate, onError) {
+    if (!_ready || !_db) return () => {};
+    const code = String(roomCode || "").trim().toUpperCase();
+    const unsub = _db.collection("quiz_rooms").doc(code).collection("signals").doc(String(myId)).onSnapshot((doc) => {
+      if (doc.exists && typeof onUpdate === "function") onUpdate(doc.data() || {});
+    }, (err) => {
+      if (typeof onError === "function") onError(err);
+    });
+    _roomUnsubs.push(unsub);
+    return unsub;
+  }
+
+  async function postSignalOffer(roomCode, peerId, offerCode) {
+    if (!_ready || !_db) throw new Error("Firebase is not ready.");
+    const code = String(roomCode || "").trim().toUpperCase();
+    await _db.collection("quiz_rooms").doc(code).collection("signals").doc(String(peerId)).set({
+      offer: String(offerCode || "").slice(0, 32000),
+      updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+  }
+
+  async function postSignalAnswer(roomCode, myId, answerCode) {
+    if (!_ready || !_db) throw new Error("Firebase is not ready.");
+    const code = String(roomCode || "").trim().toUpperCase();
+    await _db.collection("quiz_rooms").doc(code).collection("signals").doc(String(myId)).set({
+      answer: String(answerCode || "").slice(0, 32000),
+      updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+  }
+
+  async function deleteAutoP2pSignal(roomCode, peerId) {
+    if (!_ready || !_db) return;
+    const code = String(roomCode || "").trim().toUpperCase();
+    try {
+      await _db.collection("quiz_rooms").doc(code).collection("signals").doc(String(peerId)).delete();
+    } catch (_) {}
+  }
+
   window.PW_FIREBASE = {
     isConfigured: hasRealConfig,
     getMode,
@@ -405,6 +478,12 @@
     clearRoomListeners,
     startQuizRoom,
     updateMyPlayerScore,
+    requestAutoP2pJoin,
+    subscribeAutoP2pSignals,
+    subscribeMyAutoP2pSignal,
+    postSignalOffer,
+    postSignalAnswer,
+    deleteAutoP2pSignal,
     fetchAnnouncements
   };
 })();
