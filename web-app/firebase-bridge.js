@@ -454,6 +454,134 @@
     } catch (_) {}
   }
 
+  /* ---- Remote Default & Per-User API/URL Sources ---- */
+  const ADMIN_EMAIL = "premlatajee26@gmail.com";
+
+  function isAdminUser(user) {
+    const email = String((user && user.email) || (_auth && _auth.currentUser && _auth.currentUser.email) || "").trim().toLowerCase();
+    return email === ADMIN_EMAIL;
+  }
+
+  function normalizeRemoteSource(raw, idx, origin) {
+    if (typeof raw === "string") {
+      const u = raw.trim();
+      if (!u) return null;
+      return {
+        id: `${origin}_${idx + 1}`,
+        name: origin === "user" ? `Personal Source ${idx + 1}` : `Default Source ${idx + 1}`,
+        url: u,
+        type: /\.(csv|tsv)(\?|$)/i.test(u) ? "csv" : "api",
+        lang: "both",
+        enabled: true,
+        origin
+      };
+    }
+    if (!raw || typeof raw !== "object") return null;
+    const u = String(raw.url || "").trim();
+    const id = String(raw.id || `${origin}_${idx + 1}`).trim() || `${origin}_${idx + 1}`;
+    const name = String(raw.name || (origin === "user" ? `Personal Source ${idx + 1}` : `Default Source ${idx + 1}`)).trim();
+    const type = ["api", "csv", "excel", "drive", "link"].includes(String(raw.type || "").toLowerCase())
+      ? String(raw.type).toLowerCase()
+      : "api";
+    const lang = ["both", "en", "hi"].includes(String(raw.lang || "").toLowerCase())
+      ? String(raw.lang).toLowerCase()
+      : "both";
+    const enabled = raw.enabled !== false && !!u;
+    return { id, name, url: u, type, lang, enabled, origin };
+  }
+
+  function extractSourceArray(data, fieldNames, origin) {
+    if (!data || typeof data !== "object") return [];
+    let list = null;
+    for (const f of fieldNames) {
+      if (Array.isArray(data[f])) { list = data[f]; break; }
+    }
+    if (!list) return [];
+    return list.map((it, idx) => normalizeRemoteSource(it, idx, origin)).filter(Boolean);
+  }
+
+  async function fetchRemoteSources(uid) {
+    const st = await init();
+    if (!st.ready) return { globalSources: [], userSources: [], configured: false };
+    let globalSources = [];
+    let userSources = [];
+
+    try {
+      const gSnap = await _db.collection("app_config").doc("sources").get();
+      if (gSnap.exists) {
+        globalSources = extractSourceArray(gSnap.data(), ["sources", "defaults", "urls"], "global");
+      }
+    } catch (_) {}
+
+    const targetUid = String(uid || (_auth && _auth.currentUser && _auth.currentUser.uid) || "").trim();
+    if (targetUid) {
+      try {
+        const uSnap = await _db.collection("authorized_users").doc(targetUid).get();
+        if (uSnap.exists) {
+          userSources = extractSourceArray(uSnap.data(), ["customSources", "customApis", "customUrls"], "user");
+        }
+      } catch (_) {}
+    }
+
+    return { globalSources, userSources, configured: true };
+  }
+
+  function serializeSourceList(list, origin) {
+    return (Array.isArray(list) ? list : [])
+      .map((s, idx) => ({
+        id: String((s && s.id) || `${origin}_${idx + 1}`).trim(),
+        name: String((s && s.name) || `${origin === "user" ? "Personal" : "Default"} Source ${idx + 1}`).trim().slice(0, 80),
+        url: String((s && s.url) || "").trim().slice(0, 1000),
+        type: ["api", "csv", "excel", "drive", "link"].includes(String((s && s.type) || "").toLowerCase()) ? String(s.type).toLowerCase() : "api",
+        lang: ["both", "en", "hi"].includes(String((s && s.lang) || "").toLowerCase()) ? String(s.lang).toLowerCase() : "both",
+        enabled: !!(s && s.enabled && String(s.url || "").trim())
+      }));
+  }
+
+  async function saveGlobalSources(sources) {
+    const st = await init();
+    requireLive(st);
+    const clean = serializeSourceList(sources, "global");
+    await _db.collection("app_config").doc("sources").set({
+      sources: clean,
+      updatedBy: (_auth && _auth.currentUser && _auth.currentUser.email) || ADMIN_EMAIL,
+      updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+    return clean;
+  }
+
+  async function listAuthorizedUsers() {
+    const st = await init();
+    requireLive(st);
+    const qs = await _db.collection("authorized_users").get();
+    const out = [];
+    qs.forEach((doc) => {
+      const d = doc.data() || {};
+      out.push({
+        uid: doc.id,
+        email: d.email || "",
+        displayName: d.displayName || "",
+        approved: d.approved === true,
+        disabled: d.disabled === true,
+        deviceId: d.deviceId || "",
+        customSources: extractSourceArray(d, ["customSources", "customApis", "customUrls"], "user")
+      });
+    });
+    out.sort((a, b) => (a.email || a.displayName || a.uid).localeCompare(b.email || b.displayName || b.uid));
+    return out;
+  }
+
+  async function saveUserCustomSources(uid, sources) {
+    const st = await init();
+    requireLive(st);
+    const clean = serializeSourceList(sources, "user").filter((s) => !!s.url);
+    await _db.collection("authorized_users").doc(String(uid)).update({
+      customSources: clean,
+      sourcesUpdatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+    });
+    return clean;
+  }
+
   window.PW_FIREBASE = {
     isConfigured: hasRealConfig,
     getMode,
@@ -484,6 +612,11 @@
     postSignalOffer,
     postSignalAnswer,
     deleteAutoP2pSignal,
+    isAdminUser,
+    fetchRemoteSources,
+    saveGlobalSources,
+    listAuthorizedUsers,
+    saveUserCustomSources,
     fetchAnnouncements
   };
 })();

@@ -24,6 +24,26 @@
     return !!customBaseUrl;
   }
 
+  function urlHash(u) {
+    const s = String(u || "").trim().replace(/\/+$/, "").toLowerCase();
+    if (!s) return "none";
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function getCacheTag() {
+    return urlHash(customBaseUrl);
+  }
+
+  function keyDir(path) { return `dir:${getCacheTag()}:${path}`; }
+  function keyChapters(fileId) { return `chapters:${getCacheTag()}:${fileId}`; }
+  function keyQs(fileId, chIdx) { return `qs:${getCacheTag()}:${fileId}:${chIdx}`; }
+  function keyVer() { return `api:version:${getCacheTag()}`; }
+
   function clean(v) {
     const s = String(v == null ? "" : v).trim();
     return BAD_CELL_RE.test(s) ? "" : s;
@@ -64,18 +84,18 @@
     try {
       const data = await apiJson({ action: "getversion" });
       if (data.version && store()) {
-        await store().set("api:version", String(data.version));
+        await store().set(keyVer(), String(data.version));
       }
       return data.version || null;
     } catch (_) {
-      return store() ? await store().get("api:version") : null;
+      return store() ? await store().get(keyVer()) : null;
     }
   }
 
   /** Browse a folder path. Uses cache first when offline, or fresh fetch when forceRefresh=true. */
   async function exploreFolder(path, lang, email, forceRefresh) {
     const targetPath = path || rootPathForLang(lang);
-    const cacheKey = `dir:${targetPath}`;
+    const cacheKey = keyDir(targetPath);
     const st = store();
 
     if (!forceRefresh && st) {
@@ -112,7 +132,7 @@
 
   /** Get chapter names array for a .json file path (e.g. "data/English/Polity.json"). */
   async function getChapters(fileId, lang, email, forceRefresh) {
-    const cacheKey = `chapters:${fileId}`;
+    const cacheKey = keyChapters(fileId);
     const st = store();
 
     if (!forceRefresh && st) {
@@ -159,7 +179,7 @@
 
     const exp = clean(raw.Explanation ?? raw.explanation);
     const examTag = [clean(raw.Exam ?? raw.exam), clean(raw.Year ?? raw.year)].filter(Boolean).join(" • ");
-    const slug = (meta.fileId + "_" + meta.chapterIndex + "_" + idx).replace(/[^a-zA-Z0-9]+/g, "_");
+    const slug = (getCacheTag() + "_" + meta.fileId + "_" + meta.chapterIndex + "_" + idx).replace(/[^a-zA-Z0-9]+/g, "_");
     const obj = { q: qText, o: opts, e: exp };
 
     return {
@@ -182,7 +202,7 @@
    * Saves permanently in IndexedDB for offline revision & bookmarking.
    */
   async function getQuestions(fileId, chapterIndex1Based, chapterName, subjectName, lang, email, forceRefresh, onProgress) {
-    const cacheKey = `qs:${fileId}:${chapterIndex1Based}`;
+    const cacheKey = keyQs(fileId, chapterIndex1Based);
     const st = store();
 
     if (!forceRefresh && st) {
@@ -358,21 +378,23 @@
   async function isChapterCached(fileId, chapterIndex1Based) {
     const st = store();
     if (!st) return false;
-    const keys = await st.keys(`qs:${fileId}:${chapterIndex1Based}`);
-    return keys.includes(`qs:${fileId}:${chapterIndex1Based}`);
+    const k = keyQs(fileId, chapterIndex1Based);
+    const keys = await st.keys(k);
+    return keys.includes(k);
   }
 
   async function getCachedChapterKeys() {
     const st = store();
-    if (!st) return new Set();
-    const list = await st.keys("qs:");
-    return new Set(list);
+    if (!st || !customBaseUrl) return new Set();
+    const prefix = `qs:${getCacheTag()}:`;
+    const list = await st.keys(prefix);
+    return new Set(list.map((k) => "qs:" + k.slice(prefix.length)));
   }
 
   async function getCachedQuestionsByFile(fileId) {
     const st = store();
     if (!st) return [];
-    const list = await st.keys(`qs:${fileId}:`);
+    const list = await st.keys(`qs:${getCacheTag()}:${fileId}:`);
     const out = [];
     for (const k of list) {
       const p = await st.get(k);
@@ -386,7 +408,7 @@
     if (!st) return;
     const all = await st.keys("");
     for (const k of all) {
-      if (k.startsWith("dir:") || k.startsWith("chapters:") || k.startsWith("qs:") || k === "api:version") {
+      if (k.startsWith("dir:") || k.startsWith("chapters:") || k.startsWith("qs:") || k.startsWith("api:version")) {
         await st.del(k);
       }
     }
@@ -395,6 +417,7 @@
   window.PW_API = {
     getBaseUrl,
     setBaseUrl,
+    getCacheTag,
     isConfigured,
     rootPathForLang,
     fetchVersion,

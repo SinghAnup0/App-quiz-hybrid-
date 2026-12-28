@@ -70,6 +70,7 @@
       homeFilter: "all",
       homeLayout: "grid",
       sources: [],
+      activeApiId: "",
       questions: [],
       importedCount: 0,
       latestManifest: null,
@@ -219,15 +220,89 @@
     if (S.screen === "home" && isSessionValid()) loadCurrentHomeView(false);
   }
 
+  function getEnabledApiSources() {
+    return (S.sources || []).filter((s) => s && s.enabled && s.type === "api" && /^https?:\/\//i.test(String(s.url || "").trim()));
+  }
+
   function getActiveApiSource() {
-    return (S.sources || []).find((s) => s && s.enabled && s.type === "api" && /^https?:\/\//i.test(String(s.url || "").trim())) || null;
+    const enabled = getEnabledApiSources();
+    if (!enabled.length) return null;
+    if (S.activeApiId) {
+      const picked = enabled.find((s) => s.id === S.activeApiId);
+      if (picked) return picked;
+    }
+    return enabled[0];
   }
 
   function syncApiConfig() {
     if (!API) return "";
     const active = getActiveApiSource();
+    if (active && S.activeApiId !== active.id) S.activeApiId = active.id;
     const url = active ? String(active.url).trim() : "";
     return API.setBaseUrl(url);
+  }
+
+  let _remoteSourcesLoaded = false;
+  function mergeRemoteSources(remoteRes) {
+    if (!remoteRes || !remoteRes.configured) return false;
+    const prevActiveUrl = API ? API.getBaseUrl() : "";
+    const prevById = new Map((S.sources || []).map((s) => [s.id, s]));
+    const localOnly = (S.sources || []).filter((s) => !s || (!s.origin));
+
+    const toLocal = (rs, origin) => {
+      const sid = `remote_${origin}_${String(rs.id || "").replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+      const prev = prevById.get(sid);
+      const sameUrl = prev && String(prev.url || "").trim() === String(rs.url || "").trim();
+      const userPaused = sameUrl && prev.userPaused === true;
+      const remoteEnabled = !!rs.enabled && !!rs.url;
+      return {
+        id: sid,
+        remoteId: rs.id,
+        name: rs.name || (origin === "user" ? "Personal Source" : "Default Source"),
+        type: rs.type || "api",
+        url: String(rs.url || "").trim(),
+        hasKey: false,
+        lang: rs.lang || "both",
+        origin,
+        role: origin,
+        enabled: remoteEnabled && !userPaused,
+        userPaused: userPaused && remoteEnabled,
+        status: sameUrl && prev.status ? prev.status : (remoteEnabled ? "synced" : "pending"),
+        lastSync: sameUrl && prev.lastSync ? prev.lastSync : "Synced from DB",
+        itemsLabel: origin === "user" ? "Assigned to you" : "Default DB"
+      };
+    };
+
+    const userList = (remoteRes.userSources || []).filter((x) => x && x.url).map((x) => toLocal(x, "user"));
+    const globalList = (remoteRes.globalSources || []).filter((x) => x && x.url).map((x) => toLocal(x, "global"));
+
+    // User-specific sources first, then global defaults, then local user-added/imported sources
+    S.sources = [...userList, ...globalList, ...localOnly];
+    const nextActiveUrl = syncApiConfig();
+    _remoteSourcesLoaded = true;
+    save();
+    return prevActiveUrl !== nextActiveUrl;
+  }
+
+  async function refreshRemoteSources(silent) {
+    if (!FB || !FB.isConfigured() || typeof FB.fetchRemoteSources !== "function" || !S.user || !S.user.uid) return false;
+    try {
+      const res = await FB.fetchRemoteSources(S.user.uid);
+      const changedActive = mergeRemoteSources(res);
+      if (changedActive) {
+        _homeCache.key = "";
+        _homeNav = [];
+      }
+      if (!silent) toast(`Synced ${res.globalSources.filter((x) => x.url).length} default & ${res.userSources.filter((x) => x.url).length} personal source(s).`);
+      if (S.screen === "home" && isSessionValid() && changedActive) {
+        loadCurrentHomeView(false);
+      } else if (S.screen === "settings" || S.screen === "home") {
+        render();
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   function isNewerVersion(remote, local) {
@@ -320,7 +395,8 @@
       return { updated: true, version: S.packVersion };
     }
 
-    // 3) Refresh API data if an API URL is explicitly configured
+    // 3) Sync remote Firestore sources (global defaults + user-specific APIs/URLs) and refresh active API data
+    await refreshRemoteSources(true);
     syncApiConfig();
     if (o.refreshData && API && API.isConfigured()) {
       S.sources.forEach((s) => { if (s.enabled) { s.status = "synced"; s.lastSync = "Synced just now"; } });
@@ -964,6 +1040,7 @@
         S.loginState = "signin";
         save();
         go("home");
+        refreshRemoteSources(true);
       } else {
         S.isAuthed = false;
         S.registeredDeviceId = check.registeredDeviceId || "";
@@ -1048,10 +1125,261 @@
     };
   }
 
+  let _adminPanel = {
+    open: false,
+    tab: "global", // "global" | "users"
+    loaded: false,
+    loading: false,
+    globalDraft: [],
+    users: [],
+    selUid: "",
+    userDraft: [],
+    statusMsg: ""
+  };
+
+  function padGlobalSlots(list) {
+    const out = (Array.isArray(list) ? list : []).map((s, i) => ({
+      id: s.id || `default_${i + 1}`,
+      name: s.name || `Default Source ${i + 1}`,
+      url: s.url || "",
+      type: s.type || "api",
+      lang: s.lang || "both",
+      enabled: !!s.enabled && !!s.url
+    }));
+    for (let i = out.length; i < 4; i++) {
+      out.push({ id: `default_${i + 1}`, name: `Default Source ${i + 1}`, url: "", type: "api", lang: "both", enabled: false });
+    }
+    return out;
+  }
+
+  function renderAdminRemoteApiCard(mount) {
+    const ap = _adminPanel;
+    const renderDraftRows = (list, scope) => list.map((item, idx) => `
+      <div class="card-muted col gap-2" data-adm-row="${scope}:${idx}">
+        <div class="row-between">
+          <span class="t-xs t-bold">${scope === "global" ? `Default Slot #${idx + 1}` : `User URL #${idx + 1}`}</span>
+          <div class="row gap-1">
+            <label class="row gap-1 t-xs" style="cursor:pointer">
+              <input type="checkbox" data-adm-en="${scope}:${idx}" ${item.enabled ? "checked" : ""} />
+              <span>On</span>
+            </label>
+            <button type="button" class="btn btn-sm btn-danger" style="padding:2px 7px;font-size:11px" data-adm-del="${scope}:${idx}">×</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <input class="input" data-adm-name="${scope}:${idx}" value="${esc(item.name)}" placeholder="Display Name" />
+          <div class="row gap-1">
+            <select class="select flex-1" data-adm-type="${scope}:${idx}">
+              <option value="api" ${item.type === "api" ? "selected" : ""}>API</option>
+              <option value="csv" ${item.type === "csv" ? "selected" : ""}>CSV</option>
+              <option value="drive" ${item.type === "drive" ? "selected" : ""}>Drive</option>
+              <option value="link" ${item.type === "link" ? "selected" : ""}>Link</option>
+            </select>
+            <select class="select flex-1" data-adm-lang="${scope}:${idx}">
+              <option value="both" ${item.lang === "both" ? "selected" : ""}>EN+HI</option>
+              <option value="en" ${item.lang === "en" ? "selected" : ""}>EN</option>
+              <option value="hi" ${item.lang === "hi" ? "selected" : ""}>HI</option>
+            </select>
+          </div>
+        </div>
+        <input class="input mono" data-adm-url="${scope}:${idx}" value="${esc(item.url)}" placeholder="https://your-api.example.com/api/get-data" />
+      </div>
+    `).join("");
+
+    const selUser = ap.users.find((u) => u.uid === ap.selUid) || null;
+
+    mount.innerHTML = `
+      <div class="card col" style="border-color:var(--pri)">
+        <div class="row-between">
+          <div>
+            <h2 class="t-h2">Admin: Remote API Manager</h2>
+            <p class="t-xs">Update default &amp; per-user URLs anytime — zero code changes.</p>
+          </div>
+          <button type="button" class="btn btn-sm ${ap.open ? "btn-soft" : "btn-primary"}" id="admToggleBtn">${ap.open ? "Hide" : "Manage"}</button>
+        </div>
+
+        ${ap.open ? `
+          <div class="seg-group" style="width:100%">
+            <button type="button" class="seg-btn flex-1 ${ap.tab === "global" ? "active" : ""}" id="admTabGlobal">Default URLs (All)</button>
+            <button type="button" class="seg-btn flex-1 ${ap.tab === "users" ? "active" : ""}" id="admTabUsers">Per-User URLs</button>
+          </div>
+
+          ${ap.loading ? `<div class="card-muted t-center t-xs"><div class="spinner" style="margin:0 auto 6px"></div>Loading database...</div>` : ""}
+
+          ${!ap.loading && ap.tab === "global" ? `
+            <div class="col gap-2">
+              <p class="t-xs">Stored in <span class="mono">app_config/sources</span>. Enabled slots appear automatically for every approved user.</p>
+              ${renderDraftRows(ap.globalDraft, "global")}
+              <div class="row gap-2">
+                <button type="button" class="btn btn-sm flex-1" id="admAddGlobalBtn">+ Add Slot</button>
+                <button type="button" class="btn btn-sm" id="admReloadBtn">↻ Reload</button>
+              </div>
+              <button type="button" class="btn btn-primary btn-full" id="admSaveGlobalBtn">Save Default URLs to Database</button>
+            </div>
+          ` : ""}
+
+          ${!ap.loading && ap.tab === "users" ? `
+            <div class="col gap-2">
+              <p class="t-xs">Stored in <span class="mono">authorized_users/{uid}.customSources</span>. Assign 1 or multiple custom APIs/URLs per user.</p>
+              <div class="field">
+                <label class="label">Select User (${ap.users.length})</label>
+                <div class="row gap-2">
+                  <select class="select flex-1" id="admUserSel">
+                    <option value="">— Choose a user —</option>
+                    ${ap.users.map((u) => `<option value="${esc(u.uid)}" ${u.uid === ap.selUid ? "selected" : ""}>${esc(u.email || u.displayName || u.uid)} (${u.approved ? "Approved" : "Pending"} • ${u.customSources.length} URL${u.customSources.length === 1 ? "" : "s"})</option>`).join("")}
+                  </select>
+                  <button type="button" class="btn btn-sm" id="admReloadBtn">↻</button>
+                </div>
+              </div>
+              ${selUser ? `
+                ${ap.userDraft.length ? renderDraftRows(ap.userDraft, "user") : `<div class="card-muted t-center t-xs">No custom URLs assigned to ${esc(selUser.email || selUser.displayName)} yet.</div>`}
+                <button type="button" class="btn btn-sm btn-full" id="admAddUserUrlBtn">+ Add URL for ${esc(selUser.displayName || selUser.email || "User")}</button>
+                <button type="button" class="btn btn-primary btn-full" id="admSaveUserBtn">Save User APIs to Database</button>
+              ` : ""}
+            </div>
+          ` : ""}
+
+          ${ap.statusMsg ? `<p class="t-xs t-ok">${esc(ap.statusMsg)}</p>` : ""}
+        ` : ""}
+      </div>
+    `;
+
+    const loadAdminData = async () => {
+      if (!FB || !FB.isConfigured()) { toast("Firebase is not configured."); return; }
+      ap.loading = true;
+      ap.statusMsg = "";
+      renderAdminRemoteApiCard(mount);
+      try {
+        const [rem, users] = await Promise.all([
+          FB.fetchRemoteSources(S.user.uid),
+          FB.listAuthorizedUsers()
+        ]);
+        ap.globalDraft = padGlobalSlots(rem.globalSources);
+        ap.users = users;
+        ap.loaded = true;
+        if (ap.selUid) {
+          const found = users.find((u) => u.uid === ap.selUid);
+          ap.userDraft = found ? found.customSources.map((s) => Object.assign({}, s)) : [];
+        } else if (users.length) {
+          ap.selUid = users[0].uid;
+          ap.userDraft = users[0].customSources.map((s) => Object.assign({}, s));
+        }
+      } catch (err) {
+        ap.statusMsg = `Load error: ${(err && err.message) || err}`;
+      }
+      ap.loading = false;
+      renderAdminRemoteApiCard(mount);
+    };
+
+    const tog = mount.querySelector("#admToggleBtn");
+    if (tog) tog.onclick = () => {
+      ap.open = !ap.open;
+      if (ap.open && !ap.loaded) loadAdminData();
+      else renderAdminRemoteApiCard(mount);
+    };
+    const tg = mount.querySelector("#admTabGlobal");
+    if (tg) tg.onclick = () => { ap.tab = "global"; ap.statusMsg = ""; renderAdminRemoteApiCard(mount); };
+    const tu = mount.querySelector("#admTabUsers");
+    if (tu) tu.onclick = () => { ap.tab = "users"; ap.statusMsg = ""; renderAdminRemoteApiCard(mount); };
+    const rel = mount.querySelector("#admReloadBtn");
+    if (rel) rel.onclick = () => loadAdminData();
+
+    const syncField = (selector, prop, isCheck) => {
+      mount.querySelectorAll(selector).forEach((inp) => {
+        const handler = () => {
+          const [scope, idxStr] = inp.dataset[prop === "enabled" ? "admEn" : prop === "name" ? "admName" : prop === "type" ? "admType" : prop === "lang" ? "admLang" : "admUrl"].split(":");
+          const arr = scope === "global" ? ap.globalDraft : ap.userDraft;
+          const item = arr[Number(idxStr)];
+          if (!item) return;
+          item[prop] = isCheck ? inp.checked : inp.value;
+        };
+        inp[isCheck || inp.tagName === "SELECT" ? "onchange" : "oninput"] = handler;
+      });
+    };
+    syncField("[data-adm-en]", "enabled", true);
+    syncField("[data-adm-name]", "name", false);
+    syncField("[data-adm-type]", "type", false);
+    syncField("[data-adm-lang]", "lang", false);
+    syncField("[data-adm-url]", "url", false);
+
+    mount.querySelectorAll("[data-adm-del]").forEach((btn) => {
+      btn.onclick = () => {
+        const [scope, idxStr] = btn.dataset.admDel.split(":");
+        const arr = scope === "global" ? ap.globalDraft : ap.userDraft;
+        arr.splice(Number(idxStr), 1);
+        renderAdminRemoteApiCard(mount);
+      };
+    });
+
+    const addG = mount.querySelector("#admAddGlobalBtn");
+    if (addG) addG.onclick = () => {
+      ap.globalDraft.push({ id: `default_${Date.now().toString(36)}`, name: `Default Source ${ap.globalDraft.length + 1}`, url: "", type: "api", lang: "both", enabled: true });
+      renderAdminRemoteApiCard(mount);
+    };
+
+    const saveG = mount.querySelector("#admSaveGlobalBtn");
+    if (saveG) saveG.onclick = async () => {
+      saveG.disabled = true;
+      saveG.textContent = "Saving...";
+      try {
+        const saved = await FB.saveGlobalSources(ap.globalDraft);
+        ap.globalDraft = padGlobalSlots(saved);
+        ap.statusMsg = "Saved default URLs to Firestore!";
+        toast("Default URLs updated for all users!");
+        await refreshRemoteSources(true);
+        if (S.screen === "settings") render();
+      } catch (err) {
+        ap.statusMsg = `Save failed: ${(err && err.message) || err}`;
+        saveG.disabled = false;
+        saveG.textContent = "Save Default URLs to Database";
+      }
+    };
+
+    const uSel = mount.querySelector("#admUserSel");
+    if (uSel) uSel.onchange = () => {
+      ap.selUid = uSel.value;
+      const found = ap.users.find((u) => u.uid === ap.selUid);
+      ap.userDraft = found ? found.customSources.map((s) => Object.assign({}, s)) : [];
+      ap.statusMsg = "";
+      renderAdminRemoteApiCard(mount);
+    };
+
+    const addU = mount.querySelector("#admAddUserUrlBtn");
+    if (addU) addU.onclick = () => {
+      ap.userDraft.push({ id: `u_${Date.now().toString(36)}`, name: `Personal Source ${ap.userDraft.length + 1}`, url: "", type: "api", lang: "both", enabled: true });
+      renderAdminRemoteApiCard(mount);
+    };
+
+    const saveU = mount.querySelector("#admSaveUserBtn");
+    if (saveU) saveU.onclick = async () => {
+      if (!ap.selUid) return;
+      saveU.disabled = true;
+      saveU.textContent = "Saving...";
+      try {
+        const saved = await FB.saveUserCustomSources(ap.selUid, ap.userDraft);
+        const found = ap.users.find((u) => u.uid === ap.selUid);
+        if (found) found.customSources = saved.map((s) => Object.assign({ origin: "user" }, s));
+        ap.userDraft = saved.map((s) => Object.assign({}, s));
+        ap.statusMsg = "Saved user-specific URLs to Firestore!";
+        toast("User-specific URLs updated!");
+        if (ap.selUid === S.user.uid) await refreshRemoteSources(true);
+        renderAdminRemoteApiCard(mount);
+      } catch (err) {
+        ap.statusMsg = `Save failed: ${(err && err.message) || err}`;
+        saveU.disabled = false;
+        saveU.textContent = "Save User APIs to Database";
+      }
+    };
+  }
+
   /* ===================== SCREEN 2: SETTINGS & SOURCES ===================== */
   function renderSettings(el) {
     const activeCount = S.sources.filter((x) => x.enabled).length;
-    const activeApiUrl = getActiveApiSource() ? getActiveApiSource().url : "";
+    const activeApiSrc = getActiveApiSource();
+    const activeApiUrl = activeApiSrc ? activeApiSrc.url : "";
+    const enabledApiCount = getEnabledApiSources().length;
+    const isAdmin = !!(FB && typeof FB.isAdminUser === "function" && FB.isAdminUser(S.user));
+    const localPrimaryApi = (S.sources || []).find((s) => s.type === "api" && s.role === "primary" && !s.origin);
 
     el.innerHTML = `
       <div class="screen">
@@ -1059,15 +1387,15 @@
         <div class="card col">
           <div class="row-between">
             <h2 class="t-h2">API URL (Optional)</h2>
-            <span class="badge ${activeApiUrl ? "badge-ok" : ""}">${activeApiUrl ? "Active" : "Not Set"}</span>
+            <span class="badge ${activeApiUrl ? "badge-ok" : ""}">${activeApiUrl ? (enabledApiCount > 1 ? `${enabledApiCount} Active` : "Active") : "Not Set"}</span>
           </div>
-          <p class="t-xs">Remote MCQ API stays <strong>off by default</strong>. Only paste and save a URL below if you want to load questions from an API.</p>
+          <p class="t-xs">Default &amp; personal APIs sync automatically from the database. You can also add a custom API URL below.</p>
           <div class="field">
-            <input id="quickApiUrlInp" class="input mono" value="${esc(activeApiUrl)}" placeholder="https://your-api.example.com/api/get-data" />
+            <input id="quickApiUrlInp" class="input mono" value="${esc(localPrimaryApi ? localPrimaryApi.url : "")}" placeholder="https://your-api.example.com/api/get-data" />
           </div>
           <div class="row gap-2">
-            <button type="button" class="btn btn-primary btn-sm flex-1" id="saveQuickApiBtn">Save API URL</button>
-            ${activeApiUrl ? `<button type="button" class="btn btn-danger btn-sm" id="clearQuickApiBtn">Remove</button>` : ""}
+            <button type="button" class="btn btn-primary btn-sm flex-1" id="saveQuickApiBtn">Save Custom API</button>
+            ${localPrimaryApi ? `<button type="button" class="btn btn-danger btn-sm" id="clearQuickApiBtn">Remove</button>` : ""}
           </div>
           <div id="quickApiProgWrap" class="hidden"></div>
         </div>
@@ -1078,23 +1406,30 @@
               <h2 class="t-h2">Question Sources</h2>
               <p class="t-xs">${activeCount} of ${S.sources.length} active • ${_qMap.size} MCQs cached</p>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="addSourceBtn">${esc(t("addSource"))}</button>
+            <div class="row gap-1">
+              ${FB && FB.isConfigured() ? `<button type="button" class="btn btn-sm" id="refreshRemoteSrcBtn">↻ DB</button>` : ""}
+              <button type="button" class="btn btn-primary btn-sm" id="addSourceBtn">${esc(t("addSource"))}</button>
+            </div>
           </div>
           <div id="srcTestProgWrap" class="hidden"></div>
         </div>
 
         <div class="col">
-          ${S.sources.map((src) => `
+          ${S.sources.map((src) => {
+            const isRemote = src.origin === "global" || src.origin === "user";
+            const isActiveApi = !!(activeApiSrc && activeApiSrc.id === src.id);
+            return `
             <div class="card col">
               <div class="row-start">
                 <div class="min-w-0 flex-1">
                   <div class="row-wrap">
                     <span class="t-h3">${esc(src.name)}</span>
                     <span class="badge ${src.type === "drive" ? "badge-pri" : (src.type === "csv" || src.type === "excel" || src.type === "tsv") ? "badge-ok" : "badge-warn"}">${esc(src.type.toUpperCase())}</span>
-                    <span class="badge ${src.status === "synced" ? "badge-ok" : "badge-warn"}">${src.status === "synced" ? "Synced" : "Pending"}</span>
+                    ${src.origin === "user" ? `<span class="badge badge-ok">For You</span>` : src.origin === "global" ? `<span class="badge badge-pri">Default</span>` : ""}
+                    ${isActiveApi ? `<span class="badge badge-ok">Active</span>` : `<span class="badge ${src.status === "synced" ? "badge-ok" : "badge-warn"}">${src.status === "synced" ? "Synced" : "Pending"}</span>`}
                   </div>
                   <p class="t-xs mono truncate mt-1">${esc(src.url)}</p>
-                  <p class="t-xs mt-1">${esc(src.lastSync)} • ${esc(src.itemsLabel)} • Lang: ${esc(src.lang.toUpperCase())}</p>
+                  <p class="t-xs mt-1">${esc(src.lastSync)} • ${esc(src.itemsLabel)} • Lang: ${esc(String(src.lang || "both").toUpperCase())}</p>
                 </div>
                 <label class="switch" title="Enable source">
                   <input type="checkbox" data-toggle-src="${esc(src.id)}" ${src.enabled ? "checked" : ""} />
@@ -1102,13 +1437,16 @@
                 </label>
               </div>
               <div class="row gap-2">
+                ${src.type === "api" && src.enabled && !isActiveApi ? `<button type="button" class="btn btn-primary btn-sm flex-1" data-use-src="${esc(src.id)}">Set Active</button>` : ""}
                 <button type="button" class="btn btn-sm flex-1" data-test-src="${esc(src.id)}">Test Link</button>
-                <button type="button" class="btn btn-sm flex-1" data-edit-src="${esc(src.id)}">Edit</button>
-                <button type="button" class="btn btn-sm btn-danger" data-del-src="${esc(src.id)}">Delete</button>
+                ${!isRemote ? `<button type="button" class="btn btn-sm flex-1" data-edit-src="${esc(src.id)}">Edit</button>` : ""}
+                ${!isRemote ? `<button type="button" class="btn btn-sm btn-danger" data-del-src="${esc(src.id)}">Delete</button>` : ""}
               </div>
-            </div>
-          `).join("") || `<div class="card t-center t-xs">No sources added yet. Import an Excel/CSV file below or add an API URL above.</div>`}
+            </div>`;
+          }).join("") || `<div class="card t-center t-xs">No sources added yet. Import an Excel/CSV file below or add an API URL above.</div>`}
         </div>
+
+        ${isAdmin ? `<div id="adminRemoteApiMount"></div>` : ""}
 
         <!-- Real Local Excel & CSV Import -->
         <div class="card col">
@@ -1168,7 +1506,7 @@
       const url = inp.value.trim();
 
       if (!url) {
-        S.sources = S.sources.filter((s) => !(s.type === "api" && s.role === "primary"));
+        S.sources = S.sources.filter((s) => !(s.type === "api" && s.role === "primary" && !s.origin));
         syncApiConfig();
         _homeCache.key = "";
         _homeNav = [];
@@ -1208,7 +1546,7 @@
       }
 
       await yieldFrame();
-      let apiSrc = S.sources.find((s) => s.type === "api" && s.role === "primary");
+      let apiSrc = S.sources.find((s) => s.type === "api" && s.role === "primary" && !s.origin);
       if (apiSrc) {
         apiSrc.url = url;
         apiSrc.enabled = true;
@@ -1242,12 +1580,36 @@
     };
     const clearQuickApi = el.querySelector("#clearQuickApiBtn");
     if (clearQuickApi) clearQuickApi.onclick = () => {
-      S.sources = S.sources.filter((s) => !(s.type === "api" && s.enabled));
+      S.sources = S.sources.filter((s) => !(s.type === "api" && s.role === "primary" && !s.origin));
       syncApiConfig();
       _homeCache = { key: "", loading: false, error: "", folders: [], files: [], chapters: [], cachedSet: _homeCache.cachedSet, fromCache: false, apiVersion: "" };
       _homeNav = [];
-      save(); render(); toast("API URL removed");
+      save(); render(); toast("Custom API URL removed");
     };
+
+    const refDbBtn = el.querySelector("#refreshRemoteSrcBtn");
+    if (refDbBtn) refDbBtn.onclick = async () => {
+      refDbBtn.disabled = true;
+      refDbBtn.textContent = "Syncing...";
+      const ok = await refreshRemoteSources(false);
+      if (!ok) {
+        toast("Could not reach database right now.");
+        refDbBtn.disabled = false;
+        refDbBtn.textContent = "↻ DB";
+      }
+    };
+
+    el.querySelectorAll("[data-use-src]").forEach((b) => {
+      b.onclick = () => {
+        S.activeApiId = b.dataset.useSrc;
+        syncApiConfig();
+        _homeCache.key = "";
+        _homeNav = [];
+        save(); render();
+        const active = getActiveApiSource();
+        toast(active ? `Switched active API to ${active.name}` : "Active API updated");
+      };
+    });
 
     el.querySelector("#addSourceBtn").onclick = () => openSourceModal(null);
     el.querySelectorAll("[data-toggle-src]").forEach((cb) => {
@@ -1255,11 +1617,17 @@
         const s = S.sources.find((x) => x.id === cb.dataset.toggleSrc);
         if (s) {
           s.enabled = cb.checked;
+          if (s.origin) s.userPaused = !s.enabled;
           if (s.type === "api") { syncApiConfig(); _homeCache.key = ""; _homeNav = []; }
-          save(); renderChrome(); toast(`${s.name}: ${s.enabled ? "Enabled" : "Paused"}`);
+          save(); render(); renderChrome(); toast(`${s.name}: ${s.enabled ? "Enabled" : "Paused"}`);
         }
       };
     });
+
+    if (isAdmin) {
+      const mount = el.querySelector("#adminRemoteApiMount");
+      if (mount) renderAdminRemoteApiCard(mount);
+    }
     el.querySelectorAll("[data-test-src]").forEach((b) => {
       b.onclick = async () => {
         const s = S.sources.find((x) => x.id === b.dataset.testSrc);
@@ -2090,6 +2458,9 @@
           : "Import Excel/CSV or set API URL in Settings";
     const contPct = qz ? Math.round((Object.keys(qz.answers).length / Math.max(1, qz.qIds.length)) * 100) : 0;
 
+    const enabledApis = getEnabledApiSources();
+    const activeApi = getActiveApiSource();
+
     el.innerHTML = `
       <div class="screen">
         ${isRoot ? `
@@ -2107,6 +2478,15 @@
               <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.28);color:#fff" id="homeFriendsBtn">Friendly Quiz</button>
               ${qz ? `<button type="button" class="hero-btn" id="homeResumeBtn">${esc(t("resumeBtn"))}</button>` : `<button type="button" class="hero-btn" id="homeRefreshAllBtn">↻ Sync</button>`}
             </div>
+          </div>
+        ` : ""}
+
+        ${enabledApis.length >= 2 ? `
+          <div class="chip-row" aria-label="Active API Source">
+            ${enabledApis.map((src) => {
+              const isAct = activeApi && activeApi.id === src.id;
+              return `<button type="button" class="chip ${isAct ? "active" : ""}" data-pick-api="${esc(src.id)}">${esc(src.name)}${src.origin === "user" ? " ★" : ""}</button>`;
+            }).join("")}
           </div>
         ` : ""}
 
@@ -2134,6 +2514,20 @@
         ${listHtml}
       </div>
     `;
+
+    el.querySelectorAll("[data-pick-api]").forEach((btn) => {
+      btn.onclick = () => {
+        const nextId = btn.dataset.pickApi;
+        if (S.activeApiId === nextId) return;
+        S.activeApiId = nextId;
+        _homeNav = [];
+        _homeCache.key = "";
+        S.homeSearch = "";
+        syncApiConfig();
+        save();
+        loadCurrentHomeView(false);
+      };
+    });
 
     const rb = el.querySelector("#retryHomeBtn");
     if (rb) rb.onclick = () => loadCurrentHomeView(true);
@@ -4345,6 +4739,7 @@
           S.registeredDeviceId = "";
           if (S.screen === "login") S.screen = "home";
           _homeCache.key = "";
+          refreshRemoteSources(true);
         } else {
           S.isAuthed = false;
           S.registeredDeviceId = check.registeredDeviceId || "";

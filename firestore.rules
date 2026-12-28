@@ -138,6 +138,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Remote app configuration (e.g. default API/URL sources) — approved users read, only admin writes.
+    match /app_config/{docId} {
+      allow read: if isApproved();
+      allow write: if isAdmin();
+    }
+
     // Default deny everything else.
     match /{document=**} {
       allow read, write: if false;
