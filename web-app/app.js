@@ -3227,7 +3227,7 @@
               <label class="card-muted row-between" style="cursor:pointer">
                 <div class="min-w-0">
                   <p class="t-sm t-bold">Internet P2P (STUN)</p>
-                  <p class="t-xs">OFF = same Wi-Fi / hotspot only. ON = works across different mobile networks (still zero Firebase).</p>
+                  <p class="t-xs">Auto P2P enables STUN automatically for 4G/5G/Wi-Fi. This toggle applies to Manual Offline P2P invites.</p>
                 </div>
                 <input type="checkbox" id="btStunToggle" ${b.useStun ? "checked" : ""} />
               </label>
@@ -3285,7 +3285,7 @@
       }
 
       // 1) Self-contained Offline Challenge Code (PW2z. / PW2r.) — carries exact EN+HI questions!
-      if (raw.startsWith("PW2") && P2P) {
+      if (/^PW2[zr]\./.test(raw) && P2P) {
         setProgressBar(progBox, 35, "Decoding challenge questions...", { indeterminate: true });
         const pkt = await P2P.decodePacket(raw);
         if (!pkt || pkt.prefix !== "PW2" || !pkt.data || !Array.isArray(pkt.data.qs) || !pkt.data.qs.length) {
@@ -3338,7 +3338,7 @@
       }
 
       // 3) Direct Live Mobile-to-Mobile WebRTC P2P Invite (PWO1z. / PWO1r.)
-      if (raw.startsWith("PWO1") && P2P) {
+      if (/^PWO1[zr]\./.test(raw) && P2P) {
         joinBtn.disabled = true;
         setProgressBar(progBox, 15, "Reading host phone invite...");
         try {
@@ -3568,7 +3568,7 @@
                   _handledSignals.add("req:" + peerId);
                   addP2pTrace(`Friend "${sig.name || peerId}" entered code — auto-creating offer...`);
                   try {
-                    const useStun = b.useStun !== false; // default ON in auto mode so any network works
+                    const useStun = true; // Auto P2P uses internet signaling, so always enable STUN for 4G/5G/Wi-Fi
                     const res = await P2P.createHostInvite({
                       slotId: peerId,
                       peerId,
@@ -3756,7 +3756,7 @@
           <p class="hero-kicker">${isFb ? "Firebase Live Room" : isAutoP2p ? "Auto Direct P2P • No Copy-Paste" : isP2p ? `Direct P2P (${b.useStun ? "STUN" : "Local Wi-Fi"})` : "Offline Challenge Ready"}</p>
           <p class="mono t-black" style="font-size:26px;letter-spacing:0.1em">${esc(b.roomCode)}</p>
           <p class="hero-sub">${esc(b.scope)} • ${b.qIds.length || b.count} Qs • ${b.timerSec ? b.timerSec + "s/Q" : "No Timer"}</p>
-          ${isP2p ? `<span class="badge ${connectedCount ? "badge-ok" : "badge-warn"}" style="margin-top:8px">${esc(statusText)}</span>` : ""}
+          ${isP2p ? `<span class="badge ${connectedCount ? "badge-ok" : "badge-warn"}" style="margin-top:8px;align-self:center">${esc(statusText)}</span>` : ""}
           ${(isFb || isAutoP2p) ? `
             <div class="row gap-2 mt-2" style="justify-content:center">
               <button type="button" class="hero-btn" id="lbCopyFbBtn">Copy Room Code</button>
@@ -4257,6 +4257,9 @@
       const scr = el.firstElementChild;
       if (scr && scr.classList) scr.classList.add("no-anim");
       el.scrollTop = prevScroll;
+    } else {
+      el.scrollTop = 0;
+      if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0);
     }
   }
 
