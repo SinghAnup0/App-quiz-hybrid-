@@ -396,6 +396,59 @@
     toastTimer = setTimeout(() => { root.innerHTML = ""; }, 2300);
   }
 
+  function yieldFrame() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  async function fetchWithTimeout(url, opts, timeoutMs) {
+    const ms = timeoutMs || 12000;
+    if (typeof AbortController === "undefined") return fetch(url, opts);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    try {
+      return await fetch(url, Object.assign({}, opts || {}, { signal: ctrl.signal }));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function setProgressBar(box, pct, label, opts) {
+    if (!box) return;
+    const o = opts || {};
+    const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    const stateCls = o.state === "ok" ? "progress-ok" : o.state === "warn" ? "progress-warn" : o.state === "err" ? "progress-err" : "";
+    const indCls = o.indeterminate ? "progress-indeterminate" : "";
+    box.classList.remove("hidden");
+    let meta = box.querySelector(".progress-meta");
+    let lblEl = box.querySelector(".progress-label");
+    let pctEl = box.querySelector(".progress-pct");
+    let track = box.querySelector(".progress");
+    let fill = track ? track.firstElementChild : null;
+    if (!meta || !lblEl || !pctEl || !track || !fill) {
+      box.className = "progress-wrap";
+      box.innerHTML = `
+        <div class="progress-meta">
+          <span class="progress-label truncate"></span>
+          <span class="progress-pct"></span>
+        </div>
+        <div class="progress progress-lg"><div></div></div>
+      `;
+      lblEl = box.querySelector(".progress-label");
+      pctEl = box.querySelector(".progress-pct");
+      track = box.querySelector(".progress");
+      fill = track.firstElementChild;
+    }
+    lblEl.textContent = label || "Working...";
+    pctEl.textContent = o.indeterminate ? "" : `${clamped}%`;
+    track.className = `progress progress-lg ${stateCls} ${indCls}`.trim();
+    if (!o.indeterminate) fill.style.width = `${clamped}%`;
+  }
+
+  function hideProgressBar(box) {
+    if (!box) return;
+    box.classList.add("hidden");
+  }
+
   function copyText(text, msg) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(() => toast(msg || "Copied!")).catch(() => toast(msg || "Ready: " + text));
@@ -1011,14 +1064,18 @@
             <button type="button" class="btn btn-primary btn-sm flex-1" id="saveQuickApiBtn">Save API URL</button>
             ${activeApiUrl ? `<button type="button" class="btn btn-danger btn-sm" id="clearQuickApiBtn">Remove</button>` : ""}
           </div>
+          <div id="quickApiProgWrap" class="hidden"></div>
         </div>
 
-        <div class="card row-between">
-          <div class="col-sm">
-            <h2 class="t-h2">Question Sources</h2>
-            <p class="t-xs">${activeCount} of ${S.sources.length} active • ${_qMap.size} MCQs cached</p>
+        <div class="card col">
+          <div class="row-between">
+            <div class="col-sm">
+              <h2 class="t-h2">Question Sources</h2>
+              <p class="t-xs">${activeCount} of ${S.sources.length} active • ${_qMap.size} MCQs cached</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="addSourceBtn">${esc(t("addSource"))}</button>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" id="addSourceBtn">${esc(t("addSource"))}</button>
+          <div id="srcTestProgWrap" class="hidden"></div>
         </div>
 
         <div class="col">
@@ -1058,13 +1115,14 @@
             <p class="t-xs mt-1">Supports <strong>.xlsx</strong>, <strong>.xlsm</strong>, <strong>.csv</strong>, <strong>.tsv</strong>, and Excel XML/HTML <strong>.xls</strong> — multi-sheet &amp; Hindi Unicode supported. Cleans <span class="mono">#VALUE!</span> errors automatically.</p>
           </div>
           <div class="row-wrap">
-            <label class="btn btn-primary btn-sm" style="cursor:pointer">
+            <label class="btn btn-primary btn-sm" id="uploadExcelLbl" style="cursor:pointer">
               Upload Excel / CSV
               <input type="file" id="questionFileInput" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" class="hidden" />
             </label>
             <button type="button" class="btn btn-sm" id="loadRepoCsvBtn">Load Repo questions.csv</button>
             ${S.questions.some((q) => q.folderId === "imported") ? `<button type="button" class="btn btn-danger btn-sm" id="clearImportedBtn">Clear Imported</button>` : ""}
           </div>
+          <div id="impFileProgWrap" class="hidden"></div>
           <div class="card-muted t-xs">
             <strong>Multi-subject Excel:</strong> Each sheet (e.g. <em>Physics, Chemistry, Biology, Environment</em>) appears directly on Home, with <span class="mono">topic</span> as chapters.<br />
             <span><strong>Bilingual sheets:</strong> Supports both side-by-side <span class="mono">Question … Question</span> (EN + HI) and <span class="mono">Question_HI, OptionA_HI–E_HI, Explanation_HI</span>. Displays English with Hindi right below.</span>
@@ -1091,13 +1149,19 @@
             <button type="button" class="btn btn-primary" id="syncAllBtn">↻ Sync UI &amp; Data</button>
             <button type="button" class="btn" id="testAllBtn">Force Refresh UI</button>
           </div>
+          <div id="syncProgWrap" class="hidden"></div>
           <button type="button" class="btn btn-danger btn-sm" id="clearCacheBtn">Clear Offline Cache</button>
         </div>
       </div>
     `;
 
-    el.querySelector("#saveQuickApiBtn").onclick = () => {
-      const url = el.querySelector("#quickApiUrlInp").value.trim();
+    el.querySelector("#saveQuickApiBtn").onclick = async () => {
+      const inp = el.querySelector("#quickApiUrlInp");
+      const saveBtn = el.querySelector("#saveQuickApiBtn");
+      const clearBtn = el.querySelector("#clearQuickApiBtn");
+      const progBox = el.querySelector("#quickApiProgWrap");
+      const url = inp.value.trim();
+
       if (!url) {
         S.sources = S.sources.filter((s) => !(s.type === "api" && s.role === "primary"));
         syncApiConfig();
@@ -1107,16 +1171,46 @@
         return;
       }
       if (!/^https?:\/\//i.test(url)) {
+        setProgressBar(progBox, 100, "Invalid URL — must start with http:// or https://", { state: "err" });
         toast("Please enter a valid http(s):// API URL.");
         return;
       }
+
+      saveBtn.disabled = true;
+      inp.disabled = true;
+      if (clearBtn) clearBtn.disabled = true;
+      saveBtn.textContent = "Connecting...";
+      setProgressBar(progBox, 20, "Validating API URL...");
+      await yieldFrame();
+
+      let reachable = false;
+      let statusMsg = "Saved URL (could not verify right now)";
+      let apiVer = "";
+      try {
+        setProgressBar(progBox, 45, "Checking API connection...", { indeterminate: true });
+        const sep = url.includes("?") ? "&" : "?";
+        const r = await fetchWithTimeout(`${url}${sep}action=getversion`, { cache: "no-store" }, 10000);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data = await r.json().catch(() => ({}));
+        apiVer = data && data.version ? String(data.version) : "";
+        reachable = true;
+        statusMsg = apiVer ? `Connected (API v${apiVer})` : "API connected successfully";
+        setProgressBar(progBox, 80, statusMsg);
+      } catch (err) {
+        const reason = err && err.name === "AbortError" ? "timed out" : (err && err.message) || "network error";
+        statusMsg = `Saved URL — check failed (${reason})`;
+        setProgressBar(progBox, 80, statusMsg, { state: "warn" });
+      }
+
+      await yieldFrame();
       let apiSrc = S.sources.find((s) => s.type === "api" && s.role === "primary");
       if (apiSrc) {
         apiSrc.url = url;
         apiSrc.enabled = true;
         apiSrc.userConfigured = true;
-        apiSrc.status = "pending";
-        apiSrc.lastSync = "Updated just now";
+        apiSrc.status = reachable ? "synced" : "pending";
+        apiSrc.lastSync = reachable ? "Connected just now" : "Saved just now";
+        if (apiVer) apiSrc.itemsLabel = `v${apiVer} • EN + HI`;
       } else {
         S.sources.unshift({
           id: "api_user_" + Date.now(),
@@ -1128,15 +1222,18 @@
           role: "primary",
           enabled: true,
           userConfigured: true,
-          status: "pending",
-          lastSync: "Saved just now",
-          itemsLabel: "EN + HI"
+          status: reachable ? "synced" : "pending",
+          lastSync: reachable ? "Connected just now" : "Saved just now",
+          itemsLabel: apiVer ? `v${apiVer} • EN + HI` : "EN + HI"
         });
       }
       syncApiConfig();
       _homeCache.key = "";
       _homeNav = [];
-      save(); render(); toast("API URL saved! Open Home to browse.");
+      save();
+      setProgressBar(progBox, 100, statusMsg, { state: reachable ? "ok" : "warn" });
+      toast(reachable ? `API connected${apiVer ? ` (v${apiVer})` : ""}!` : "API URL saved (verification failed)");
+      setTimeout(() => { if (S.screen === "settings") render(); }, 650);
     };
     const clearQuickApi = el.querySelector("#clearQuickApiBtn");
     if (clearQuickApi) clearQuickApi.onclick = () => {
@@ -1162,14 +1259,25 @@
       b.onclick = async () => {
         const s = S.sources.find((x) => x.id === b.dataset.testSrc);
         if (!s) return;
+        const progBox = el.querySelector("#srcTestProgWrap");
         if (s.type === "api" && /^https?:\/\//i.test(s.url)) {
+          b.disabled = true;
+          b.textContent = "Testing...";
+          setProgressBar(progBox, 40, `Testing ${s.name}...`, { indeterminate: true });
           try {
             const sep = s.url.includes("?") ? "&" : "?";
-            const r = await fetch(`${s.url}${sep}action=getversion`, { cache: "no-store" });
+            const r = await fetchWithTimeout(`${s.url}${sep}action=getversion`, { cache: "no-store" }, 10000);
             if (!r.ok) throw new Error("HTTP " + r.status);
-            s.status = "synced"; s.lastSync = "Reachable just now"; save(); render(); toast(`API reachable: ${s.name}`);
+            s.status = "synced"; s.lastSync = "Reachable just now"; save();
+            setProgressBar(progBox, 100, `Reachable: ${s.name}`, { state: "ok" });
+            toast(`API reachable: ${s.name}`);
+            setTimeout(() => { if (S.screen === "settings") render(); }, 550);
           } catch (err) {
-            toast(`API check failed: ${(err && err.message) || "network error"}`);
+            const msg = err && err.name === "AbortError" ? "request timed out" : ((err && err.message) || "network error");
+            setProgressBar(progBox, 100, `Failed: ${msg}`, { state: "err" });
+            b.disabled = false;
+            b.textContent = "Test Link";
+            toast(`API check failed: ${msg}`);
           }
         } else if (s.type === "drive") {
           toast("Make sure Drive link is set to 'Anyone with link'.");
@@ -1188,8 +1296,33 @@
         save(); render(); toast("Source removed");
       };
     });
-    el.querySelector("#syncAllBtn").onclick = () => syncLatestUiAndData({ refreshData: true, forceReloadUi: false });
-    el.querySelector("#testAllBtn").onclick = () => syncLatestUiAndData({ refreshData: true, forceReloadUi: true });
+
+    const runSettingsSync = async (forceReloadUi) => {
+      const sBtn = el.querySelector("#syncAllBtn");
+      const fBtn = el.querySelector("#testAllBtn");
+      const progBox = el.querySelector("#syncProgWrap");
+      if (sBtn) sBtn.disabled = true;
+      if (fBtn) fBtn.disabled = true;
+      setProgressBar(progBox, 35, forceReloadUi ? "Refreshing latest UI..." : "Checking latest UI & data...", { indeterminate: true });
+      try {
+        const res = await syncLatestUiAndData({ refreshData: true, forceReloadUi });
+        if (res && res.updated) {
+          setProgressBar(progBox, 100, `Updating to v${res.version}...`, { state: "ok" });
+        } else if (res && res.native) {
+          setProgressBar(progBox, 100, "Update check started in app", { state: "ok" });
+        } else {
+          setProgressBar(progBox, 100, `Synced • Up to date (v${S.packVersion})`, { state: "ok" });
+        }
+      } catch (err) {
+        setProgressBar(progBox, 100, (err && err.message) || "Sync failed", { state: "err" });
+      } finally {
+        if (sBtn) sBtn.disabled = false;
+        if (fBtn) fBtn.disabled = false;
+      }
+    };
+    el.querySelector("#syncAllBtn").onclick = () => runSettingsSync(false);
+    el.querySelector("#testAllBtn").onclick = () => runSettingsSync(true);
+
     el.querySelector("#clearCacheBtn").onclick = async () => {
       if (API) await API.clearCache();
       _homeCache = { key: "", loading: false, error: "", folders: [], files: [], chapters: [], cachedSet: new Set(), fromCache: false, apiVersion: "" };
@@ -1202,12 +1335,30 @@
       const file = e.target.files && e.target.files[0];
       e.target.value = "";
       if (!file) return;
+      const progBox = el.querySelector("#impFileProgWrap");
+      const upLbl = el.querySelector("#uploadExcelLbl");
+      const repoBtn = el.querySelector("#loadRepoCsvBtn");
+      const inp = el.querySelector("#questionFileInput");
+      if (upLbl) { upLbl.style.pointerEvents = "none"; upLbl.style.opacity = "0.65"; }
+      if (inp) inp.disabled = true;
+      if (repoBtn) repoBtn.disabled = true;
+      setProgressBar(progBox, 4, `Starting upload: ${file.name}...`);
       try {
-        toast(`Reading ${file.name}...`);
-        const parsed = await D.parseQuestionFile(file);
+        const parsed = await D.parseQuestionFile(file, (pct, msg) => {
+          setProgressBar(progBox, pct, msg);
+        });
+        setProgressBar(progBox, 100, `Ready — opening preview for ${file.name}`, { state: "ok" });
+        await yieldFrame();
         openImportPreviewModal(parsed);
+        setTimeout(() => hideProgressBar(progBox), 400);
       } catch (err) {
-        toast((err && err.message) || "Could not read file.");
+        const msg = (err && err.message) || "Could not read file.";
+        setProgressBar(progBox, 100, msg, { state: "err" });
+        toast(msg);
+      } finally {
+        if (upLbl) { upLbl.style.pointerEvents = ""; upLbl.style.opacity = ""; }
+        if (inp) inp.disabled = false;
+        if (repoBtn) repoBtn.disabled = false;
       }
     };
     const clearImp = el.querySelector("#clearImportedBtn");
@@ -1219,18 +1370,35 @@
       if (_homeNav[0] && (_homeNav[0].kind === "imported" || _homeNav[0].kind === "imp_sub")) _homeNav = [];
       save(); render(); toast("Imported Excel/CSV questions cleared");
     };
-    el.querySelector("#loadRepoCsvBtn").onclick = () => {
-      fetch("questions.csv")
-        .then((r) => { if (!r.ok) throw 0; return r.text(); })
-        .then((txtCsv) => {
-          const res = D.rowsToQuestions(txtCsv, "questions.csv");
-          openImportPreviewModal({
-            fileName: "questions.csv",
-            fileType: "csv",
-            sheets: [{ name: "questions", rowCount: res.items.length + res.skipped + 1, items: res.items, skipped: res.skipped }]
-          });
-        })
-        .catch(() => toast("Could not auto-fetch questions.csv (use Upload Excel / CSV)."));
+    el.querySelector("#loadRepoCsvBtn").onclick = async () => {
+      const progBox = el.querySelector("#impFileProgWrap");
+      const repoBtn = el.querySelector("#loadRepoCsvBtn");
+      const upLbl = el.querySelector("#uploadExcelLbl");
+      repoBtn.disabled = true;
+      if (upLbl) { upLbl.style.pointerEvents = "none"; upLbl.style.opacity = "0.65"; }
+      setProgressBar(progBox, 25, "Fetching questions.csv...", { indeterminate: true });
+      try {
+        const r = await fetchWithTimeout("questions.csv", { cache: "no-store" }, 12000);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        setProgressBar(progBox, 60, "Parsing CSV rows...");
+        await yieldFrame();
+        const txtCsv = await r.text();
+        const res = D.rowsToQuestions(txtCsv, "questions.csv");
+        setProgressBar(progBox, 100, `Parsed ${res.items.length} MCQs`, { state: "ok" });
+        await yieldFrame();
+        openImportPreviewModal({
+          fileName: "questions.csv",
+          fileType: "csv",
+          sheets: [{ name: "questions", rowCount: res.items.length + res.skipped + 1, items: res.items, skipped: res.skipped, bilingualCount: res.bilingualCount || 0 }]
+        });
+        setTimeout(() => hideProgressBar(progBox), 400);
+      } catch (_) {
+        setProgressBar(progBox, 100, "Could not auto-fetch questions.csv", { state: "err" });
+        toast("Could not auto-fetch questions.csv (use Upload Excel / CSV).");
+      } finally {
+        repoBtn.disabled = false;
+        if (upLbl) { upLbl.style.pointerEvents = ""; upLbl.style.opacity = ""; }
+      }
     };
   }
 
@@ -1288,6 +1456,8 @@
             <span>Replace previously imported Excel/CSV questions</span>
           </label>
 
+          <div id="impModalProgWrap" class="hidden"></div>
+
           <div class="row gap-2">
             <button type="button" class="btn flex-1" id="impCancel">Cancel</button>
             <button type="button" class="btn btn-primary flex-1" id="impConfirm">Import ${totalValid} MCQs</button>
@@ -1296,7 +1466,8 @@
       </div>
     `;
 
-    const close = () => { root.innerHTML = ""; document.body.classList.remove("modal-open"); };
+    let importing = false;
+    const close = () => { if (importing) return; root.innerHTML = ""; document.body.classList.remove("modal-open"); };
     const updateBtn = () => {
       let sum = 0;
       root.querySelectorAll(".imp-sheet-cb:checked").forEach((cb) => {
@@ -1312,12 +1483,27 @@
     root.querySelector("#impCancel").onclick = close;
     root.querySelector("#impBg").onclick = (e) => { if (e.target.id === "impBg") close(); };
 
-    root.querySelector("#impConfirm").onclick = () => {
+    root.querySelector("#impConfirm").onclick = async () => {
       const replace = root.querySelector("#impReplaceCb").checked;
       const fallbackSub = root.querySelector("#impDefSub").value.trim();
+      const progBox = root.querySelector("#impModalProgWrap");
+      const impBtn = root.querySelector("#impConfirm");
+      const cancelBtn = root.querySelector("#impCancel");
+      const closeBtn = root.querySelector("#impClose");
+      const selectedCbs = Array.from(root.querySelectorAll(".imp-sheet-cb:checked"));
+      if (!selectedCbs.length) return;
+
+      importing = true;
+      impBtn.disabled = true;
+      cancelBtn.disabled = true;
+      closeBtn.disabled = true;
+      impBtn.textContent = "Importing...";
+      setProgressBar(progBox, 5, "Preparing selected sheets...");
+      await yieldFrame();
+
       const chosen = [];
       let skipped = 0;
-      root.querySelectorAll(".imp-sheet-cb:checked").forEach((cb) => {
+      selectedCbs.forEach((cb) => {
         const sh = sheets[Number(cb.dataset.sidx)];
         skipped += sh.skipped;
         sh.items.forEach((it) => {
@@ -1335,14 +1521,21 @@
 
       const existing = new Set(S.questions.map((q) => q.en.q.trim().toLowerCase()));
       let added = 0;
-      chosen.forEach((it) => {
+      const CHUNK = 500;
+      for (let i = 0; i < chosen.length; i++) {
+        const it = chosen[i];
         const key = it.en.q.trim().toLowerCase();
         if (!existing.has(key)) {
           existing.add(key);
           S.questions.push(it);
           added++;
         }
-      });
+        if (i % CHUNK === CHUNK - 1 || i === chosen.length - 1) {
+          const pct = 10 + Math.round(((i + 1) / Math.max(1, chosen.length)) * 65);
+          setProgressBar(progBox, pct, `Adding MCQs (${i + 1}/${chosen.length})...`);
+          await yieldFrame();
+        }
+      }
 
       // Record or update a source entry in Settings for visibility
       const srcType = parsed.fileType.startsWith("xls") ? "excel" : parsed.fileType;
@@ -1368,11 +1561,17 @@
         });
       }
 
+      setProgressBar(progBox, 85, "Saving offline to device...");
+      await yieldFrame();
       indexQuestions(S.questions);
       S.importedCount = S.questions.filter((q) => q.folderId === "imported").length;
       S.hasData = true;
-      persistImportedQuestions();
+      await persistImportedQuestions();
       save();
+
+      setProgressBar(progBox, 100, `Imported ${added} new MCQs!`, { state: "ok" });
+      await new Promise((r) => setTimeout(r, 250));
+      importing = false;
       close();
       // Land on main Home screen where every imported subject card appears directly
       _homeNav = [];
@@ -1434,6 +1633,7 @@
               <button type="button" class="input-inline-btn" id="toggleKeyBtn">Show</button>
             </div>
           </div>
+          <div id="srcModalProgWrap" class="hidden"></div>
           <div class="row gap-2">
             <button type="button" class="btn flex-1" id="cancelSrcBtn">Cancel</button>
             <button type="button" class="btn btn-primary flex-1" id="saveSrcBtn">Save Source</button>
@@ -1441,7 +1641,8 @@
         </div>
       </div>
     `;
-    const close = () => { root.innerHTML = ""; document.body.classList.remove("modal-open"); };
+    let saving = false;
+    const close = () => { if (saving) return; root.innerHTML = ""; document.body.classList.remove("modal-open"); };
     root.querySelector("#closeSrcModal").onclick = close;
     root.querySelector("#cancelSrcBtn").onclick = close;
     root.querySelector("#srcModalBg").onclick = (e) => { if (e.target.id === "srcModalBg") close(); };
@@ -1450,37 +1651,91 @@
       k.type = k.type === "password" ? "text" : "password";
       root.querySelector("#toggleKeyBtn").textContent = k.type === "password" ? "Show" : "Hide";
     };
-    root.querySelector("#saveSrcBtn").onclick = () => {
+    root.querySelector("#saveSrcBtn").onclick = async () => {
       const name = root.querySelector("#srcName").value.trim() || "New Source";
+      const srcType = root.querySelector("#srcType").value;
+      const srcLang = root.querySelector("#srcLang").value;
       const url = root.querySelector("#srcUrl").value.trim();
-      if (!url) { toast("Please enter a link or Folder ID."); return; }
+      const progBox = root.querySelector("#srcModalProgWrap");
+      const saveBtn = root.querySelector("#saveSrcBtn");
+      const cancelBtn = root.querySelector("#cancelSrcBtn");
+      const closeBtn = root.querySelector("#closeSrcModal");
+
+      if (!url) {
+        setProgressBar(progBox, 100, "Please enter a link or Folder ID.", { state: "err" });
+        toast("Please enter a link or Folder ID.");
+        return;
+      }
+
+      saving = true;
+      saveBtn.disabled = true;
+      cancelBtn.disabled = true;
+      closeBtn.disabled = true;
+      saveBtn.textContent = srcType === "api" ? "Connecting..." : "Saving...";
+      setProgressBar(progBox, 25, "Validating source...");
+      await yieldFrame();
+
+      let status = "pending";
+      let lastSync = "Not synced yet";
+      let itemsLabel = "Ready";
+      let toastMsg = isEdit ? "Source updated" : "Source added";
+
+      if (srcType === "api" && /^https?:\/\//i.test(url)) {
+        try {
+          setProgressBar(progBox, 50, "Checking API connection...", { indeterminate: true });
+          const sep = url.includes("?") ? "&" : "?";
+          const r = await fetchWithTimeout(`${url}${sep}action=getversion`, { cache: "no-store" }, 10000);
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const data = await r.json().catch(() => ({}));
+          status = "synced";
+          lastSync = "Connected just now";
+          itemsLabel = data && data.version ? `v${data.version} • Ready` : "Ready";
+          setProgressBar(progBox, 100, data && data.version ? `Connected (API v${data.version})!` : "API connected!", { state: "ok" });
+          toastMsg = `API connected${data && data.version ? ` (v${data.version})` : ""}!`;
+        } catch (err) {
+          const reason = err && err.name === "AbortError" ? "timed out" : (err && err.message) || "network error";
+          status = "pending";
+          lastSync = "Saved just now";
+          setProgressBar(progBox, 100, `Saved (check failed: ${reason})`, { state: "warn" });
+          toastMsg = "Source saved (could not verify yet)";
+        }
+      } else {
+        setProgressBar(progBox, 100, isEdit ? "Source updated!" : "Source saved!", { state: "ok" });
+      }
+
       if (isEdit) {
         existing.name = name;
-        existing.type = root.querySelector("#srcType").value;
-        existing.lang = root.querySelector("#srcLang").value;
+        existing.type = srcType;
+        existing.lang = srcLang;
         existing.url = url;
         existing.userConfigured = true;
+        existing.status = status;
+        existing.lastSync = lastSync;
+        if (itemsLabel !== "Ready") existing.itemsLabel = itemsLabel;
         existing.hasKey = !!root.querySelector("#srcKey").value || existing.hasKey;
       } else {
         S.sources.push({
           id: "s_" + Date.now(),
           name,
-          type: root.querySelector("#srcType").value,
+          type: srcType,
           url,
           hasKey: !!root.querySelector("#srcKey").value,
-          lang: root.querySelector("#srcLang").value,
+          lang: srcLang,
           role: "merge",
           enabled: true,
           userConfigured: true,
-          status: "pending",
-          lastSync: "Not synced yet",
-          itemsLabel: "Ready"
+          status,
+          lastSync,
+          itemsLabel
         });
       }
       syncApiConfig();
       _homeCache.key = "";
       _homeNav = [];
-      save(); close(); render(); toast(isEdit ? "Source updated" : "Source added");
+      save();
+      await new Promise((r) => setTimeout(r, 320));
+      saving = false;
+      close(); render(); toast(toastMsg);
     };
   }
 

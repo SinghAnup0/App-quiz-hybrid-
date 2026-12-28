@@ -382,13 +382,40 @@
     return segs.join("/");
   }
 
-  async function parseXlsxBuffer(arrayBuffer, fileName) {
+  function yieldUi() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  function readFileBuffer(file, onByteProgress) {
+    if (typeof FileReader === "undefined") {
+      return file.arrayBuffer();
+    }
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onprogress = (ev) => {
+        if (ev.lengthComputable && typeof onByteProgress === "function") {
+          onByteProgress(ev.loaded, ev.total);
+        }
+      };
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error || new Error("Could not read file."));
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  async function parseXlsxBuffer(arrayBuffer, fileName, onProgress) {
+    const report = (pct, msg) => { if (typeof onProgress === "function") onProgress(pct, msg); };
+    report(14, "Unzipping workbook...");
+    await yieldUi();
+
     const entries = await readZipEntries(arrayBuffer);
     const baseName = String(fileName || "Excel Pack").replace(/\.(xlsx|xlsm)$/i, "");
 
     // 1. Shared strings lookup table
     const shared = [];
     if (entries["xl/sharedStrings.xml"]) {
+      report(20, "Loading shared strings...");
+      await yieldUi();
       const ssDoc = parseXmlDoc(await entries["xl/sharedStrings.xml"]());
       const nodes = ssDoc.getElementsByTagName("*");
       for (let i = 0; i < nodes.length; i++) {
@@ -399,6 +426,8 @@
     }
 
     // 2. Map sheets via workbook.xml + workbook.xml.rels
+    report(26, "Reading sheet list...");
+    await yieldUi();
     const rels = {};
     if (entries["xl/_rels/workbook.xml.rels"]) {
       const relDoc = parseXmlDoc(await entries["xl/_rels/workbook.xml.rels"]());
@@ -443,6 +472,10 @@
     const sheets = [];
     for (let s = 0; s < sheetDefs.length; s++) {
       const def = sheetDefs[s];
+      const basePct = 30 + Math.round((s / sheetDefs.length) * 65);
+      report(basePct, `Parsing sheet ${s + 1}/${sheetDefs.length}: ${def.name}...`);
+      await yieldUi();
+
       const wsDoc = parseXmlDoc(await entries[def.path]());
       const rows = [];
       const allNodes = wsDoc.getElementsByTagName("*");
@@ -492,8 +525,12 @@
         skipped: res.skipped,
         bilingualCount: res.bilingualCount || 0
       });
+      const donePct = 30 + Math.round(((s + 1) / sheetDefs.length) * 65);
+      report(donePct, `Parsed ${def.name} (${res.items.length} MCQs)`);
+      await yieldUi();
     }
 
+    report(100, "Ready to preview!");
     return { fileName, fileType: "xlsx", sheets };
   }
 
@@ -558,10 +595,16 @@
     return { fileName, fileType: "xls-html", sheets };
   }
 
-  async function parseQuestionFile(file) {
+  async function parseQuestionFile(file, onProgress) {
+    const report = (pct, msg) => { if (typeof onProgress === "function") onProgress(pct, msg); };
     const name = file.name || "questions";
     const lower = name.toLowerCase();
-    const buf = await file.arrayBuffer();
+
+    report(4, `Reading ${name}...`);
+    const buf = await readFileBuffer(file, (loaded, total) => {
+      const pct = 4 + Math.round((loaded / Math.max(1, total)) * 8);
+      report(pct, `Reading file (${Math.round((loaded / Math.max(1, total)) * 100)}%)...`);
+    });
     const bytes = new Uint8Array(buf);
 
     // Check OLE2 legacy binary .xls magic header: D0 CF 11 E0 A1 B1 1A E1
@@ -575,19 +618,31 @@
     // Check ZIP magic header: PK\x03\x04 (real .xlsx / .xlsm file even if renamed!)
     const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
     if (isZip || lower.endsWith(".xlsx") || lower.endsWith(".xlsm")) {
-      return await parseXlsxBuffer(buf, name);
+      return await parseXlsxBuffer(buf, name, onProgress);
     }
 
+    report(30, "Decoding text...");
+    await yieldUi();
     const text = new TextDecoder("utf-8").decode(bytes);
     const trimmed = text.trim();
 
     if (trimmed.includes("<Workbook") || trimmed.includes("<ss:Workbook")) {
-      return parseSpreadsheetML(text, name);
+      report(60, "Parsing Excel XML sheets...");
+      await yieldUi();
+      const out = parseSpreadsheetML(text, name);
+      report(100, "Ready to preview!");
+      return out;
     }
     if (/<table[\s>]/i.test(trimmed)) {
-      return parseHtmlTableXls(text, name);
+      report(60, "Parsing HTML Excel table...");
+      await yieldUi();
+      const out = parseHtmlTableXls(text, name);
+      report(100, "Ready to preview!");
+      return out;
     }
     if (lower.endsWith(".tsv") || (trimmed.split("\n")[0] || "").includes("\t") && !(trimmed.split("\n")[0] || "").includes(",")) {
+      report(60, "Parsing TSV rows...");
+      await yieldUi();
       const rows = parseTSV(text);
       const baseName = name.replace(/\.(tsv|txt)$/i, "");
       const res = parseSpreadsheetRows(rows, {
@@ -596,9 +651,12 @@
         sourceLabel: name,
         tagPrefix: "tsv"
       });
-      return { fileName: name, fileType: "tsv", sheets: [{ name: baseName, rowCount: rows.length, items: res.items, skipped: res.skipped }] };
+      report(100, "Ready to preview!");
+      return { fileName: name, fileType: "tsv", sheets: [{ name: baseName, rowCount: rows.length, items: res.items, skipped: res.skipped, bilingualCount: res.bilingualCount || 0 }] };
     }
 
+    report(60, "Parsing CSV rows...");
+    await yieldUi();
     const rows = parseCSV(text);
     const baseName = name.replace(/\.csv$/i, "");
     const res = parseSpreadsheetRows(rows, {
@@ -607,7 +665,8 @@
       sourceLabel: name,
       tagPrefix: "csv"
     });
-    return { fileName: name, fileType: "csv", sheets: [{ name: baseName || "CSV", rowCount: rows.length, items: res.items, skipped: res.skipped }] };
+    report(100, "Ready to preview!");
+    return { fileName: name, fileType: "csv", sheets: [{ name: baseName || "CSV", rowCount: rows.length, items: res.items, skipped: res.skipped, bilingualCount: res.bilingualCount || 0 }] };
   }
 
   /* Deterministic seeded PRNG (Mulberry32) so Challenge Codes produce identical order */
